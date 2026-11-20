@@ -137,14 +137,8 @@
 
 /* RSVP Button */
 .celebration__rsvp {
-  display: block;
-  max-width: 300px;
+  display: inline-flex;
   margin: 0 auto;
-  padding: var(--space-4) var(--space-8);
-}
-
-.celebration__rsvp .btn {
-  width: 100%;
 }
 
 /* Mobile: no transform for initial state */

@@ -469,6 +469,7 @@ section {
   background: var(--color-primary-500);
   color: var(--color-text-inverse);
   box-shadow: var(--shadow-glow);
+  padding: var(--space-fluid-sm) var(--space-fluid-lg);
 }
 
 .btn-primary:hover {
