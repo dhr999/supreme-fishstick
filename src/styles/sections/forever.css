@@ -10,7 +10,7 @@
   justify-content: center;
   align-items: center;
   text-align: center;
-  padding: var(--space-fluid-lg) var(--space-4);
+  padding: var(--space-fluid-lg) var(--space-fluid-sm);
   background: var(--color-bg-primary);
   isolation: isolate;
   overflow: hidden;
@@ -18,7 +18,7 @@
 
 @media (min-width: 768px) {
   .forever {
-    padding: var(--space-fluid-lg) var(--space-6);
+    padding: var(--space-fluid-lg) var(--space-fluid-md);
   }
 }
 
@@ -56,7 +56,7 @@
   font-size: var(--text-fluid-4xl);
   font-weight: var(--font-light);
   color: var(--color-text-primary);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-fluid-sm);
   letter-spacing: -0.02em;
   line-height: var(--leading-tight);
 }
@@ -72,7 +72,7 @@
   font-size: var(--text-fluid-3xl);
   font-weight: var(--font-normal);
   color: var(--color-primary-500);
-  margin-bottom: var(--space-8);
+  margin-bottom: var(--space-fluid-xl);
 }
 
 @media (min-width: 768px) {
@@ -87,7 +87,7 @@
   font-weight: var(--font-light);
   color: var(--color-text-secondary);
   line-height: var(--leading-loose);
-  margin-bottom: var(--space-12);
+  margin-bottom: var(--space-fluid-3xl);
   max-width: 55ch;
   margin-left: auto;
   margin-right: auto;
@@ -97,8 +97,8 @@
 .forever__signatures {
   display: flex;
   justify-content: center;
-  gap: var(--space-8);
-  margin-bottom: var(--space-12);
+  gap: var(--space-fluid-xl);
+  margin-bottom: var(--space-fluid-3xl);
   flex-wrap: wrap;
 }
 
@@ -127,7 +127,7 @@
 @media (max-width: 480px) {
   .forever__signatures {
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--space-fluid-sm);
   }
 
   .forever__signature::before {
@@ -139,8 +139,8 @@
 .forever__social {
   display: flex;
   justify-content: center;
-  gap: var(--space-6);
-  margin-bottom: var(--space-12);
+  gap: var(--space-fluid-lg);
+  margin-bottom: var(--space-fluid-3xl);
   flex-wrap: wrap;
 }
 
@@ -182,7 +182,7 @@
   width: 120px;
   height: 1px;
   background: linear-gradient(90deg, transparent, var(--color-border-medium), transparent);
-  margin: 0 auto var(--space-8);
+  margin: 0 auto var(--space-fluid-xl);
   transform-origin: center;
   opacity: 0;
 }
@@ -196,7 +196,7 @@
 /* Footer */
 .forever__footer {
   font-family: var(--font-body);
-  font-size: var(--text-sm);
+  font-size: var(--text-fluid-sm);
   color: var(--color-text-muted);
   text-align: center;
 }
