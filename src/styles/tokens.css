@@ -228,6 +228,17 @@
   --chart-milestone-color: var(--color-ring-gold);
   --chart-ring-color-1: var(--color-ring-gold);
   --chart-ring-color-2: var(--color-ring-rose);
+
+  /* Chart Dimensions */
+  --chart-heart-width: 200px;
+
+  /* Icon Sizes */
+  --icon-size-sm: 1rem;
+  --icon-size-md: 1.5rem;
+
+  /* Particle Sizes */
+  --particle-size-sm: 4px;
+  --particle-size-lg: 6px;
 }
 
 /* Dark Mode Override */

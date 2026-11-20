@@ -185,38 +185,42 @@ svg:not([class]) {
 }
 
 /* -----------------------------------------------------------------------
-   Layout Utilities (Mobile-First)
+   Layout Utilities
    ----------------------------------------------------------------------- */
 .container {
   width: 100%;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 0 var(--space-fluid-sm);
 }
 
 @media (min-width: 768px) {
   .container {
-    max-width: 1200px;
     padding: 0 var(--space-fluid-md);
   }
 }
 
 .container-narrow {
-  max-width: 100%;
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto;
 }
 
 @media (min-width: 768px) {
   .container-narrow {
-    max-width: 800px;
+    padding: 0 var(--space-fluid-md);
   }
 }
 
 .container-wide {
-  max-width: 100%;
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
 }
 
 @media (min-width: 768px) {
   .container-wide {
-    max-width: 1400px;
+    padding: 0 var(--space-fluid-md);
   }
 }
 
