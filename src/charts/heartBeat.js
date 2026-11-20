@@ -47,6 +47,7 @@ export class HeartBeatChart {
     this.svg = null;
     this.heartPath = null;
     this.sparkles = [];
+    this.sparkleTimeouts = [];
     this.timeline = null;
     this.pulseTimeline = null;
     this.isPlaying = false;
@@ -177,17 +178,19 @@ export class HeartBeatChart {
 
   // Draw the heart (0 to 1 progress)
   draw(progress) {
-    this.progress = progress;
-    animatePathDraw(this.heartPath, progress, this.heartLength);
-    animatePathDraw(this.glowPath, progress, this.heartLength);
-    animatePathDraw(this.shadowPath, progress, this.heartLength);
+    // Clamp progress to [0, 1]
+    const clampedProgress = Math.max(0, Math.min(1, progress));
+    this.progress = clampedProgress;
+    animatePathDraw(this.heartPath, clampedProgress, this.heartLength);
+    animatePathDraw(this.glowPath, clampedProgress, this.heartLength);
+    animatePathDraw(this.shadowPath, clampedProgress, this.heartLength);
 
     // Trigger sparkles at certain progress points
-    if (progress > 0.3 && progress < 0.35 && !this.sparklesTriggered) {
+    if (clampedProgress > 0.3 && clampedProgress < 0.35 && !this.sparklesTriggered) {
       this.triggerSparkles();
       this.sparklesTriggered = true;
     }
-    if (progress >= 1) {
+    if (clampedProgress >= 1) {
       this.sparklesTriggered = false;
     }
   }
@@ -261,9 +264,10 @@ export class HeartBeatChart {
   // Trigger sparkle burst
   triggerSparkles() {
     this.sparkles.forEach((sparkle, i) => {
-      setTimeout(() => {
+      const timeoutId = setTimeout(() => {
         animateSparkle(sparkle, 0);
       }, i * 100);
+      this.sparkleTimeouts.push(timeoutId);
     });
   }
 
@@ -313,11 +317,13 @@ export class HeartBeatChart {
 
   // Set progress directly (for scroll scrubbing)
   setProgress(progress) {
-    this.draw(progress);
-    if (progress >= 1 && !this.isPlaying) {
+    // Clamp progress to [0, 1]
+    const clampedProgress = Math.max(0, Math.min(1, progress));
+    this.draw(clampedProgress);
+    if (clampedProgress >= 1 && !this.isPlaying) {
       this.startPulseLoop();
       this.isPlaying = true;
-    } else if (progress < 1) {
+    } else if (clampedProgress < 1) {
       this.pulseTimeline?.pause();
     }
   }
@@ -330,7 +336,11 @@ export class HeartBeatChart {
   // Cleanup
   destroy() {
     this.timeline?.kill();
+    this.timeline = null;
     this.pulseTimeline?.kill();
+    this.pulseTimeline = null;
+    this.sparkleTimeouts.forEach(timeoutId => clearTimeout(timeoutId));
+    this.sparkleTimeouts = [];
     this.svg?.remove();
     this.sparkles = [];
   }

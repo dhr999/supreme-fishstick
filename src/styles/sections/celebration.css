@@ -58,7 +58,7 @@
   max-width: 300px;
   aspect-ratio: 1;
   margin: 0 auto var(--space-12);
-  filter: drop-shadow(0 20px 40px -10px rgb(212 175 55 / 0.3));
+  filter: drop-shadow(0 20px 40px rgb(212 175 55 / 0.3));
 }
 
 @media (min-width: 768px) {
@@ -100,15 +100,14 @@
   border: 1px solid var(--color-border-light);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-sm);
-  transition: all var(--duration-normal) var(--ease-out);
-  opacity: 0;
-  transform: translateX(-30px);
+  transition: box-shadow var(--duration-normal) var(--ease-out),
+    border-color var(--duration-normal) var(--ease-out);
 }
 
 .celebration__detail:hover {
   box-shadow: var(--shadow-lg);
   border-color: var(--color-border-medium);
-  transform: translateX(-30px) translateY(-4px);
+  transform: translateY(-4px);
 }
 
 .celebration__detail-icon {
@@ -143,11 +142,6 @@
 
 /* Mobile: no transform for initial state */
 @media (max-width: 767px) {
-  .celebration__detail {
-    opacity: 1;
-    transform: none;
-  }
-
   .celebration__detail:hover {
     transform: translateY(-4px);
   }
@@ -165,9 +159,7 @@
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .celebration__detail {
-    opacity: 1;
-    transform: none;
-    transition: none;
+    transition: box-shadow var(--duration-normal) var(--ease-out), border-color var(--duration-normal) var(--ease-out);
   }
 
   .celebration__detail:hover {

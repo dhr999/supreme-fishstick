@@ -27,6 +27,12 @@ export class JourneySection {
   init() {
     this.cacheElements();
     this.createChart();
+
+    if (prefersReducedMotion()) {
+      this.setupReducedMotion();
+      return;
+    }
+
     this.setupAnimations();
     this.setupScrollTriggers();
     this.setupReducedMotion();
@@ -45,7 +51,6 @@ export class JourneySection {
   createChart() {
     if (!this.elements.chartContainer) return;
 
-    // Allow custom milestones from data attributes
     const customMilestones = this.elements.chartContainer.dataset.milestones;
     if (customMilestones) {
       try {
@@ -69,14 +74,12 @@ export class JourneySection {
   }
 
   setupAnimations() {
-    // Entrance for text elements
     const entranceTl = gsap.timeline({ defaults: { ease: easings.entrance } });
 
     entranceTl
       .fromTo(this.elements.title, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: durations.entrance }, 0)
       .fromTo(this.elements.subtitle, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: durations.slow }, 0.2);
 
-    // Milestone cards entrance (staggered)
     if (this.elements.milestoneCards.length) {
       entranceTl.fromTo(this.elements.milestoneCards, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: durations.slow, stagger: 0.1, ease: easings.entrance }, 0.3);
     }
@@ -85,60 +88,31 @@ export class JourneySection {
   setupScrollTriggers() {
     this.mm = createMatchMedia();
 
-    // Desktop: Pinned section with scrubbed timeline
     this.mm.add('(min-width: 768px)', () => {
-      // Main pin + scrub
       const pinTrigger = ScrollTrigger.create({
         ...createPinnedScrubConfig({
           trigger: this.container,
           start: 'top top',
-          end: '+=200%', // 2x viewport height pinned
+          end: '+=200%',
           scrub: 1,
           id: 'journey-pin',
           onUpdate: (self) => {
             if (this.chart) {
               this.chart.setProgress(self.progress);
             }
+            this.elements.milestoneCards.forEach((card, index) => {
+              const milestone = this.milestones[index];
+              if (!milestone) return;
+              const isActive = self.progress >= milestone.position;
+              card.classList.toggle('journey__card--active', isActive);
+            });
           },
         }),
       });
       this.scrollTriggers.push(pinTrigger);
-
-      // Individual milestone card triggers (step highlighting)
-      this.elements.milestoneCards.forEach((card, index) => {
-        const milestone = this.milestones[index];
-        if (!milestone) return;
-
-        const cardTrigger = ScrollTrigger.create({
-          trigger: card,
-          start: 'top 60%',
-          end: 'bottom 40%',
-          toggleActions: 'play none none reverse',
-          id: `journey-card-${index}`,
-          onEnter: () => {
-            card.classList.add('journey__card--active');
-            this.chart?.milestones[index]?.setActive?.(true);
-          },
-          onLeave: () => {
-            card.classList.remove('journey__card--active');
-            this.chart?.milestones[index]?.setActive?.(false);
-          },
-          onEnterBack: () => {
-            card.classList.add('journey__card--active');
-            this.chart?.milestones[index]?.setActive?.(true);
-          },
-          onLeaveBack: () => {
-            card.classList.remove('journey__card--active');
-            this.chart?.milestones[index]?.setActive?.(false);
-          },
-        });
-        this.scrollTriggers.push(cardTrigger);
-      });
     });
 
-    // Mobile: Stacked layout, no pin
     this.mm.add('(max-width: 767px)', () => {
-      // Chart draws on scroll into view
       const chartTrigger = ScrollTrigger.create({
         trigger: this.elements.chartContainer,
         start: 'top 80%',
@@ -153,7 +127,6 @@ export class JourneySection {
       });
       this.scrollTriggers.push(chartTrigger);
 
-      // Cards fade in on scroll
       this.elements.milestoneCards.forEach((card, index) => {
         const cardTrigger = ScrollTrigger.create({
           trigger: card,
@@ -173,20 +146,15 @@ export class JourneySection {
         this.scrollTriggers.push(cardTrigger);
       });
     });
-
-    // Reduced motion
-    this.mm.add('(prefers-reduced-motion: reduce)', () => {
-      if (this.chart) {
-        this.chart.setProgress(1);
-      }
-      this.elements.milestoneCards.forEach((card) => {
-        gsap.set(card, { opacity: 1, y: 0 });
-      });
-    });
   }
 
   setupReducedMotion() {
-    // Handled by matchMedia
+    if (this.elements.milestoneCards.length) {
+      this.elements.milestoneCards.forEach((card) => {
+        card.style.opacity = '1';
+        card.style.transform = 'none';
+      });
+    }
   }
 
   refresh() {
@@ -208,17 +176,3 @@ export function initJourneySection(container) {
   section.init();
   return section;
 }
-
-export function autoInitJourney() {
-  const section = document.querySelector('[data-section="journey"]');
-  if (section) {
-    return initJourneySection(section);
-  }
-  return null;
-}
-
-export default {
-  JourneySection,
-  initJourneySection,
-  autoInitJourney,
-};

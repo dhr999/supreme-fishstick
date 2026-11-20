@@ -139,6 +139,8 @@
   --space-fluid-lg: clamp(2rem, 1.5rem + 2.5vw, 4rem);
   --space-fluid-xl: clamp(3rem, 2rem + 5vw, 6rem);
   --space-fluid-2xl: clamp(4rem, 3rem + 5vw, 8rem);
+  --space-fluid-3xl: clamp(5rem, 4rem + 5vw, 10rem);
+  --space-fluid-4xl: clamp(6rem, 5rem + 5vw, 12rem);
 
   /* -----------------------------------------------------------------------
      Border Radius

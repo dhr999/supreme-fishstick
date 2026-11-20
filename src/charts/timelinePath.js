@@ -201,10 +201,11 @@ export class TimelinePathChart {
      ----------------------------------------------------------------------- */
 
   draw(progress) {
-    this.progress = progress;
-    animatePathDraw(this.mainPath, progress, this.pathLength);
-    animatePathDraw(this.glowPath, progress, this.pathLength);
-    animatePathDraw(this.shadowPath, progress, this.pathLength);
+    const clampedProgress = Math.max(0, Math.min(1, progress));
+    this.progress = clampedProgress;
+    animatePathDraw(this.mainPath, clampedProgress, this.pathLength);
+    animatePathDraw(this.glowPath, clampedProgress, this.pathLength);
+    animatePathDraw(this.shadowPath, clampedProgress, this.pathLength);
 
     // Animate milestones as path draws
     this.milestones.forEach((marker, index) => {
@@ -274,6 +275,11 @@ export class TimelinePathChart {
     this.draw(progress);
   }
 
+  // Clamp progress to [0, 1] for external use
+  clampProgress(progress) {
+    return Math.max(0, Math.min(1, progress));
+  }
+
   getTimeline() {
     return this.createDrawTimeline();
   }
@@ -288,6 +294,7 @@ export class TimelinePathChart {
 
   destroy() {
     this.timeline?.kill();
+    this.milestones.forEach(marker => marker.cleanup?.());
     this.svg?.remove();
     this.milestones = [];
   }

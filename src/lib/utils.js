@@ -161,16 +161,16 @@ export function setSVGAttributes(element, attributes) {
   });
 }
 
-export function pathLength(path) {
-  if (path && typeof path.getTotalLength === 'function' && path.tagName === 'path') {
-    return path.getTotalLength();
+export function pathLength(element) {
+  if (element && typeof element.getTotalLength === 'function') {
+    return element.getTotalLength();
   }
   return 0;
 }
 
-export function getPointAtLength(path, length) {
-  if (path && typeof path.getPointAtLength === 'function' && path.tagName === 'path') {
-    return path.getPointAtLength(length);
+export function getPointAtLength(element, length) {
+  if (element && typeof element.getPointAtLength === 'function') {
+    return element.getPointAtLength(length);
   }
   return { x: 0, y: 0 };
 }

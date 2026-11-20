@@ -26,9 +26,14 @@ export class CelebrationSection {
   init() {
     this.cacheElements();
     this.createChart();
+
+    if (prefersReducedMotion()) {
+      this.setupReducedMotionFallback();
+      return;
+    }
+
     this.setupAnimations();
     this.setupScrollTriggers();
-    this.setupReducedMotion();
   }
 
   cacheElements() {
@@ -45,16 +50,17 @@ export class CelebrationSection {
   createChart() {
     if (!this.elements.chartContainer) return;
 
+    if (prefersReducedMotion()) {
+      renderRingAnimationStatic(this.elements.chartContainer, { width: 300, height: 300 });
+      return;
+    }
+
     this.chart = createRingAnimationChart(this.elements.chartContainer, {
       width: 300,
       height: 300,
       autoPlay: false,
       drawDuration: durations.slower,
     });
-
-    if (prefersReducedMotion()) {
-      renderRingAnimationStatic(this.elements.chartContainer, { width: 300, height: 300 });
-    }
   }
 
   setupAnimations() {
@@ -64,12 +70,10 @@ export class CelebrationSection {
       .fromTo(this.elements.title, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: durations.entrance }, 0)
       .fromTo(this.elements.subtitle, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: durations.slow }, 0.2);
 
-    // Details stagger in
     if (this.elements.detailItems.length) {
       entranceTl.fromTo(this.elements.detailItems, { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: durations.slow, stagger: 0.1, ease: easings.entrance }, 0.3);
     }
 
-    // RSVP button
     if (this.elements.rsvpButton) {
       entranceTl.fromTo(this.elements.rsvpButton, { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: durations.slow, ease: 'back.out(1.5)' }, 0.5);
     }
@@ -78,9 +82,7 @@ export class CelebrationSection {
   setupScrollTriggers() {
     this.mm = createMatchMedia();
 
-    // Desktop: Pinned section with stepped detail reveal
     this.mm.add('(min-width: 768px)', () => {
-      // Pin the celebration section while details scroll
       const pinTrigger = ScrollTrigger.create({
         ...createPinnedStepsConfig({
           trigger: this.container,
@@ -92,7 +94,6 @@ export class CelebrationSection {
       });
       this.scrollTriggers.push(pinTrigger);
 
-      // Chart animates on enter
       const chartTrigger = ScrollTrigger.create({
         trigger: this.elements.chartContainer,
         start: 'top 70%',
@@ -112,7 +113,6 @@ export class CelebrationSection {
       });
       this.scrollTriggers.push(chartTrigger);
 
-      // Detail items trigger as they come into view
       this.elements.detailItems.forEach((item, index) => {
         const itemTrigger = ScrollTrigger.create({
           trigger: item,
@@ -130,7 +130,6 @@ export class CelebrationSection {
         this.scrollTriggers.push(itemTrigger);
       });
 
-      // RSVP button pulse on scroll near
       if (this.elements.rsvpButton) {
         const rsvpTrigger = ScrollTrigger.create({
           trigger: this.elements.rsvpButton,
@@ -146,9 +145,7 @@ export class CelebrationSection {
       }
     });
 
-    // Mobile: No pin, simple reveals
     this.mm.add('(max-width: 767px)', () => {
-      // Chart on scroll
       const chartTrigger = ScrollTrigger.create({
         trigger: this.elements.chartContainer,
         start: 'top 80%',
@@ -168,7 +165,6 @@ export class CelebrationSection {
       });
       this.scrollTriggers.push(chartTrigger);
 
-      // Details fade in
       this.elements.detailItems.forEach((item, index) => {
         const itemTrigger = ScrollTrigger.create({
           trigger: item,
@@ -186,18 +182,18 @@ export class CelebrationSection {
         this.scrollTriggers.push(itemTrigger);
       });
     });
-
-    // Reduced motion
-    this.mm.add('(prefers-reduced-motion: reduce)', () => {
-      if (this.chart) {
-        this.chart.setProgress(1);
-      }
-      gsap.set([this.elements.title, this.elements.subtitle, ...this.elements.detailItems, this.elements.rsvpButton], { opacity: 1, x: 0, y: 0, scale: 1 });
-    });
   }
 
-  setupReducedMotion() {
-    // Handled by matchMedia
+  setupReducedMotionFallback() {
+    gsap.set(
+      [
+        this.elements.title,
+        this.elements.subtitle,
+        ...this.elements.detailItems,
+        this.elements.rsvpButton,
+      ].filter(Boolean),
+      { opacity: 1, x: 0, y: 0, scale: 1 }
+    );
   }
 
   refresh() {
@@ -219,17 +215,3 @@ export function initCelebrationSection(container) {
   section.init();
   return section;
 }
-
-export function autoInitCelebration() {
-  const section = document.querySelector('[data-section="celebration"]');
-  if (section) {
-    return initCelebrationSection(section);
-  }
-  return null;
-}
-
-export default {
-  CelebrationSection,
-  initCelebrationSection,
-  autoInitCelebration,
-};

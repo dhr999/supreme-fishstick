@@ -40,7 +40,7 @@ export function createChartContainer(width = 400, height = 400, className = '') 
    Gradient Creators for Charts
    ----------------------------------------------------------------------- */
 export function addHeartGradient(defs, id = 'heart-gradient') {
-  return createLinearGradient(
+  const gradient = createLinearGradient(
     id,
     [
       { offset: '0%', 'stop-color': 'var(--color-primary-400)', 'stop-opacity': '1' },
@@ -52,10 +52,12 @@ export function addHeartGradient(defs, id = 'heart-gradient') {
     '100%',
     '100%'
   );
+  defs.appendChild(gradient);
+  return gradient;
 }
 
 export function addRingGradient(defs, id, color1, color2) {
-  return createLinearGradient(
+  const gradient = createLinearGradient(
     id,
     [
       { offset: '0%', 'stop-color': color1, 'stop-opacity': '1' },
@@ -66,10 +68,12 @@ export function addRingGradient(defs, id, color1, color2) {
     '100%',
     '100%'
   );
+  defs.appendChild(gradient);
+  return gradient;
 }
 
 export function addGoldGradient(defs, id = 'gold-gradient') {
-  return createLinearGradient(
+  const gradient = createLinearGradient(
     id,
     [
       { offset: '0%', 'stop-color': '#f5d742', 'stop-opacity': '1' },
@@ -81,36 +85,36 @@ export function addGoldGradient(defs, id = 'gold-gradient') {
     '100%',
     '100%'
   );
+  defs.appendChild(gradient);
+  return gradient;
 }
 
 export function addRoseGradient(defs, id = 'rose-gradient') {
-  return createLinearGradient(
+  const gradient = createLinearGradient(
     id,
     [
       { offset: '0%', 'stop-color': '#f8c8cc', 'stop-opacity': '1' },
       { offset: '50%', 'stop-color': '#e8b4b8', 'stop-opacity': '1' },
       { offset: '100%', 'stop-color': '#d89aa0', 'stop-opacity': '1' },
     ],
-    '0%',
-    '0%',
-    '100%',
-    '100%'
+    '0%', '0%', '100%', '100%'
   );
+  defs.appendChild(gradient);
+  return gradient;
 }
 
 export function addPathGradient(defs, id = 'path-gradient') {
-  return createLinearGradient(
+  const gradient = createLinearGradient(
     id,
     [
       { offset: '0%', 'stop-color': 'var(--color-secondary-300)', 'stop-opacity': '0.5' },
       { offset: '50%', 'stop-color': 'var(--color-primary-400)', 'stop-opacity': '0.8' },
       { offset: '100%', 'stop-color': 'var(--color-primary-500)', 'stop-opacity': '1' },
     ],
-    '0%',
-    '0%',
-    '100%',
-    '0%'
+    '0%', '0%', '100%', '0%'
   );
+  defs.appendChild(gradient);
+  return gradient;
 }
 
 export function addGlowFilter(
@@ -259,6 +263,16 @@ export function createMilestoneMarker(cx, cy, index, data = {}) {
   group.appendChild(label);
   group.appendChild(date);
 
+  // Track active animations for cleanup
+  let animateInTimeline = null;
+  let animateOutTween = null;
+  let activeTweens = [];
+
+  function killActiveTweens() {
+    activeTweens.forEach(tween => tween?.kill());
+    activeTweens = [];
+  }
+
   return {
     element: group,
     outerRing,
@@ -290,21 +304,36 @@ export function createMilestoneMarker(cx, cy, index, data = {}) {
           },
           '-=0.3'
         );
+      animateInTimeline = tl;
       return tl;
     },
     animateOut: () => {
-      return gsap.to([innerDot, outerRing, label, date, pulseRing], {
+      const tween = gsap.to([innerDot, outerRing, label, date, pulseRing], {
         opacity: 0,
         duration: 0.2,
         ease: 'power2.in',
       });
+      animateOutTween = tween;
+      return tween;
     },
     setActive: active => {
-      gsap.to([innerDot, outerRing], { opacity: active ? 1 : 0.3, duration: 0.3 });
-      gsap.to(label, {
+      killActiveTweens();
+      const tween1 = gsap.to([innerDot, outerRing], {
+        opacity: active ? 1 : 0.3,
+        duration: 0.3,
+      });
+      const tween2 = gsap.to(label, {
         fill: active ? 'var(--color-primary-500)' : 'var(--color-text-secondary)',
         duration: 0.3,
       });
+      activeTweens.push(tween1, tween2);
+    },
+    cleanup: () => {
+      animateInTimeline?.kill();
+      animateOutTween?.kill();
+      killActiveTweens();
+      animateInTimeline = null;
+      animateOutTween = null;
     },
   };
 }

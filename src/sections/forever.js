@@ -26,6 +26,12 @@ export class ForeverSection {
 
   init() {
     this.cacheElements();
+
+    if (prefersReducedMotion()) {
+      this.applyReducedMotionState();
+      return;
+    }
+
     this.createSparkles();
     this.setupAnimations();
     this.setupScrollTriggers();
@@ -42,6 +48,21 @@ export class ForeverSection {
       decorativeLine: this.container.querySelector('.forever__line'),
       sparkleContainer: this.container.querySelector('.forever__sparkles'),
     };
+  }
+
+  applyReducedMotionState() {
+    gsap.set([
+      this.elements.title,
+      this.elements.date,
+      this.elements.message,
+      this.elements.signatures,
+      ...this.elements.socialLinks,
+      this.elements.decorativeLine,
+    ], { opacity: 1, y: 0, scale: 1, scaleX: 1, clearProps: 'transform' });
+
+    if (this.elements.sparkleContainer) {
+      gsap.set(this.elements.sparkleContainer, { display: 'none' });
+    }
   }
 
   createSparkles() {
@@ -75,7 +96,6 @@ export class ForeverSection {
       .fromTo(this.elements.socialLinks, { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: durations.slow, stagger: 0.08, ease: 'back.out(1.5)' }, 0.9)
       .fromTo(this.elements.decorativeLine, { opacity: 0, scaleX: 0 }, { opacity: 1, scaleX: 1, duration: durations.slow, ease: easings.entrance }, 0.6);
 
-    // Sparkle burst on load
     if (this.sparkles.length) {
       entranceTl.call(() => this.triggerSparkles(), null, '+=0.5');
     }
@@ -84,7 +104,6 @@ export class ForeverSection {
   setupScrollTriggers() {
     this.mm = createMatchMedia();
 
-    // Desktop & Mobile: Simple reveal on scroll
     this.mm.add('(min-width: 768px)', () => {
       const trigger = ScrollTrigger.create({
         ...createRevealConfig({
@@ -113,7 +132,6 @@ export class ForeverSection {
       this.scrollTriggers.push(trigger);
     });
 
-    // Reduced motion
     this.mm.add('(prefers-reduced-motion: reduce)', () => {
       gsap.set([
         this.elements.title,
@@ -161,7 +179,6 @@ export class ForeverSection {
   }
 
   setupReducedMotion() {
-    // Handled by matchMedia
   }
 
   refresh() {
@@ -182,17 +199,3 @@ export function initForeverSection(container) {
   section.init();
   return section;
 }
-
-export function autoInitForever() {
-  const section = document.querySelector('[data-section="forever"]');
-  if (section) {
-    return initForeverSection(section);
-  }
-  return null;
-}
-
-export default {
-  ForeverSection,
-  initForeverSection,
-  autoInitForever,
-};

@@ -2,24 +2,41 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 // Mock GSAP
 vi.mock('gsap', () => {
-  const mockTimeline = () => ({
-    fromTo: vi.fn().mockReturnThis(),
-    to: vi.fn().mockReturnThis(),
-    call: vi.fn().mockReturnThis(),
-    defaults: vi.fn().mockReturnThis(),
-    pause: vi.fn(),
-    resume: vi.fn(),
-    play: vi.fn(),
-    reverse: vi.fn(),
-    kill: vi.fn(),
-    progress: vi.fn((v) => v)
-  })
+  let currentProgress = 0
+  const mockTimeline = () => {
+    const tl = {
+      _progress: 0,
+      fromTo: vi.fn().mockReturnThis(),
+      to: vi.fn().mockReturnThis(),
+      call: vi.fn().mockReturnThis(),
+      defaults: vi.fn().mockReturnThis(),
+      pause: vi.fn(),
+      resume: vi.fn(),
+      play: vi.fn(),
+      reverse: vi.fn(),
+      kill: vi.fn(),
+      progress: vi.fn((v) => {
+        if (v !== undefined) {
+          tl._progress = v
+          return tl
+        }
+        return tl._progress
+      })
+    }
+    return tl
+  }
 
   return {
     gsap: {
       registerPlugin: vi.fn(),
       timeline: mockTimeline,
-      to: vi.fn(),
+      to: vi.fn((target, vars) => {
+        if (vars && vars.onUpdate) {
+          // Simulate onUpdate being called with progress 1 on complete
+          setTimeout(() => vars.onUpdate(), 0)
+        }
+        return { kill: vi.fn() }
+      }),
       fromTo: vi.fn(),
       set: vi.fn(),
       matchMedia: vi.fn(() => ({
@@ -37,7 +54,12 @@ vi.mock('gsap', () => {
     default: {
       registerPlugin: vi.fn(),
       timeline: mockTimeline,
-      to: vi.fn(),
+      to: vi.fn((target, vars) => {
+        if (vars && vars.onUpdate) {
+          setTimeout(() => vars.onUpdate(), 0)
+        }
+        return { kill: vi.fn() }
+      }),
       fromTo: vi.fn(),
       set: vi.fn(),
       matchMedia: vi.fn(() => ({
@@ -188,35 +210,78 @@ describe('heartBeat chart', () => {
     })
 
     it('play() starts animation', () => {
-      expect(() => chart.play()).not.toThrow()
+      chart.play()
+      expect(chart.isPlaying).toBe(true)
+      expect(chart.timeline).toBeDefined()
     })
 
     it('reverse() reverses animation', () => {
-      expect(() => chart.reverse()).not.toThrow()
+      chart.play()
+      const tl = chart.reverse()
+      expect(tl).toBeDefined()
+      expect(chart.isPlaying).toBe(false)
+      expect(chart.pulseTimeline).toBeNull()
     })
 
     it('pause() pauses animation', () => {
-      expect(() => chart.pause()).not.toThrow()
+      chart.play()
+      chart.pause()
+      expect(chart.isPlaying).toBe(false)
     })
 
     it('resume() resumes animation', () => {
-      expect(() => chart.resume()).not.toThrow()
+      chart.play()
+      chart.pause()
+      chart.resume()
+      expect(chart.isPlaying).toBe(true)
     })
 
-    it('setProgress() sets animation progress', () => {
-      expect(() => chart.setProgress(0.5)).not.toThrow()
-      expect(() => chart.setProgress(0)).not.toThrow()
-      expect(() => chart.setProgress(1)).not.toThrow()
+    it('setProgress() sets animation progress and updates stroke offsets', () => {
+      const heartPath = chart.heartPath
+      const glowPath = chart.glowPath
+      const shadowPath = chart.shadowPath
+
+      chart.setProgress(0.5)
+      expect(chart.progress).toBe(0.5)
+      expect(parseFloat(heartPath.style.strokeDashoffset)).toBeCloseTo(chart.heartLength * 0.5, 1)
+      expect(parseFloat(glowPath.style.strokeDashoffset)).toBeCloseTo(chart.heartLength * 0.5, 1)
+      expect(parseFloat(shadowPath.style.strokeDashoffset)).toBeCloseTo(chart.heartLength * 0.5, 1)
+
+      chart.setProgress(0)
+      expect(chart.progress).toBe(0)
+      expect(parseFloat(heartPath.style.strokeDashoffset)).toBeCloseTo(chart.heartLength, 1)
+
+      chart.setProgress(1)
+      expect(chart.progress).toBe(1)
+      expect(parseFloat(heartPath.style.strokeDashoffset)).toBeCloseTo(0, 1)
     })
 
-    it('setProgress() clamps values', () => {
-      expect(() => chart.setProgress(-0.5)).not.toThrow()
-      expect(() => chart.setProgress(1.5)).not.toThrow()
+    it('setProgress() clamps values to [0, 1] range', () => {
+      const heartPath = chart.heartPath
+
+      chart.setProgress(-0.5)
+      expect(chart.progress).toBe(0)
+      expect(parseFloat(heartPath.style.strokeDashoffset)).toBeCloseTo(chart.heartLength, 1)
+
+      chart.setProgress(1.5)
+      expect(chart.progress).toBe(1)
+      expect(parseFloat(heartPath.style.strokeDashoffset)).toBeCloseTo(0, 1)
     })
 
-    it('destroy() cleans up resources', () => {
-      expect(() => chart.destroy()).not.toThrow()
-      expect(() => chart.play()).not.toThrow()
+    it('destroy() cleans up resources including sparkle timeouts', () => {
+      chart.setProgress(0.5)
+      chart.play()
+
+      chart.destroy()
+
+      // Verify cleanup: sparkle timeouts cleared, sparkles array emptied, SVG removed
+      expect(chart.sparkleTimeouts).toEqual([])
+      expect(chart.sparkles).toEqual([])
+      expect(container.querySelector('svg')).toBeNull()
+
+      // Can safely create new chart after destroy
+      const newChart = createHeartBeatChart(container, { width: 300, height: 270, autoPlay: false })
+      expect(newChart).toBeDefined()
     })
   })
 

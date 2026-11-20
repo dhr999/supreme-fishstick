@@ -55,6 +55,9 @@ export class RingAnimationChart {
     this.timeline = null;
     this.isPlaying = false;
     this.progress = 0;
+    this.sparklesTriggered = false;
+    this.sparkleTimeouts = [];
+    this.idleTweens = [];
 
     this.init();
   }
@@ -214,27 +217,29 @@ export class RingAnimationChart {
      ----------------------------------------------------------------------- */
 
   draw(progress) {
-    this.progress = progress;
+    // Clamp progress to [0, 1]
+    const clampedProgress = Math.max(0, Math.min(1, progress));
+    this.progress = clampedProgress;
 
     // Ring 1 draws first
-    const ring1Progress = Math.min(progress / (1 - this.options.interlockDelay), 1);
+    const ring1Progress = Math.min(clampedProgress / (1 - this.options.interlockDelay), 1);
     animatePathDraw(this.ring1, ring1Progress, this.ring1Length);
     animatePathDraw(this.ring1Glow, ring1Progress, this.ring1Length);
 
     // Ring 2 starts drawing after interlockDelay
-    if (progress > this.options.interlockDelay) {
+    if (clampedProgress > this.options.interlockDelay) {
       const ring2Progress =
-        (progress - this.options.interlockDelay) / (1 - this.options.interlockDelay);
+        (clampedProgress - this.options.interlockDelay) / (1 - this.options.interlockDelay);
       animatePathDraw(this.ring2, ring2Progress, this.ring2Length);
       animatePathDraw(this.ring2Glow, ring2Progress, this.ring2Length);
     }
 
     // Trigger sparkles when both complete
-    if (progress > 0.9 && !this.sparklesTriggered) {
+    if (clampedProgress > 0.9 && !this.sparklesTriggered) {
       this.triggerSparkles();
       this.sparklesTriggered = true;
     }
-    if (progress < 0.1) {
+    if (clampedProgress < 0.1) {
       this.sparklesTriggered = false;
     }
   }
@@ -272,8 +277,11 @@ export class RingAnimationChart {
   }
 
   startIdleAnimation() {
+    // Kill any existing idle tweens to prevent duplicate infinite loops
+    this.killIdleTweens();
+
     // Subtle breathing animation
-    gsap.to(this.ringGroup, {
+    const breathingTween = gsap.to(this.ringGroup, {
       scale: 1.02,
       transformOrigin: 'center center',
       duration: 2,
@@ -283,7 +291,7 @@ export class RingAnimationChart {
     });
 
     // Glow pulse
-    gsap.to([this.ring1Glow, this.ring2Glow], {
+    const glowTween = gsap.to([this.ring1Glow, this.ring2Glow], {
       opacity: 0.4,
       duration: 1.5,
       ease: 'power1.inOut',
@@ -291,13 +299,24 @@ export class RingAnimationChart {
       repeat: -1,
       stagger: 0.3,
     });
+
+    // Track idle tweens for cleanup
+    this.idleTweens.push(breathingTween, glowTween);
+  }
+
+  killIdleTweens() {
+    this.idleTweens.forEach(tween => tween.kill());
+    this.idleTweens = [];
   }
 
   triggerSparkles() {
     this.sparkles.forEach((sparkle, i) => {
-      setTimeout(() => {
+      const timeoutId = setTimeout(() => {
         animateSparkle(sparkle, 0);
+        // Clean up the timeout from our tracking array
+        this.sparkleTimeouts = this.sparkleTimeouts.filter(id => id !== timeoutId);
       }, i * 80);
+      this.sparkleTimeouts.push(timeoutId);
     });
   }
 
@@ -310,14 +329,12 @@ export class RingAnimationChart {
 
   pause() {
     this.timeline?.pause();
-    gsap.killTweensOf(this.ringGroup);
-    gsap.killTweensOf([this.ring1Glow, this.ring2Glow]);
+    this.killIdleTweens();
     this.isPlaying = false;
   }
 
   resume() {
     this.timeline?.resume();
-    this.startIdleAnimation();
     this.isPlaying = true;
   }
 
@@ -332,15 +349,16 @@ export class RingAnimationChart {
       },
       0
     );
-    gsap.killTweensOf(this.ringGroup);
-    gsap.killTweensOf([this.ring1Glow, this.ring2Glow]);
+    this.killIdleTweens();
     this.isPlaying = false;
     return tl;
   }
 
   setProgress(progress) {
-    this.draw(progress);
-    if (progress >= 1 && !this.isPlaying) {
+    // Clamp progress to [0, 1]
+    const clampedProgress = Math.max(0, Math.min(1, progress));
+    this.draw(clampedProgress);
+    if (clampedProgress >= 1 && !this.isPlaying) {
       this.startIdleAnimation();
       this.isPlaying = true;
     }
@@ -422,8 +440,10 @@ export class RingAnimationChart {
 
   destroy() {
     this.timeline?.kill();
-    gsap.killTweensOf(this.ringGroup);
-    gsap.killTweensOf([this.ring1Glow, this.ring2Glow]);
+    this.killIdleTweens();
+    // Clear all pending sparkle timeouts
+    this.sparkleTimeouts.forEach(timeoutId => clearTimeout(timeoutId));
+    this.sparkleTimeouts = [];
     this.svg?.remove();
     this.sparkles = [];
   }

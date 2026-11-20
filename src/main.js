@@ -6,12 +6,12 @@
 import './style.css';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { initScroll, SectionManager } from './lib/scroll.js';
-import { initMotion, prefersReducedMotion } from './lib/motion.js';
-import { initHeroSection, autoInitHero } from './sections/hero.js';
-import { initJourneySection, autoInitJourney } from './sections/journey.js';
-import { initCelebrationSection, autoInitCelebration } from './sections/celebration.js';
-import { initForeverSection, autoInitForever } from './sections/forever.js';
+import { initScroll } from './lib/scroll.js';
+import { initMotion } from './lib/motion.js';
+import { initHeroSection } from './sections/hero.js';
+import { initJourneySection } from './sections/journey.js';
+import { initCelebrationSection } from './sections/celebration.js';
+import { initForeverSection } from './sections/forever.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -20,7 +20,6 @@ gsap.registerPlugin(ScrollTrigger);
    ----------------------------------------------------------------------- */
 const sections = {};
 let scrollSystem = null;
-let motionSystem = null;
 
 /* -----------------------------------------------------------------------
    Initialize All Sections
@@ -85,27 +84,6 @@ function handleVisibilityChange() {
 }
 
 /* -----------------------------------------------------------------------
-   Keyboard Navigation
-   ----------------------------------------------------------------------- */
-function handleKeydown(event) {
-  // Escape key - pause all animations
-  if (event.key === 'Escape') {
-    Object.values(sections).forEach((section) => {
-      section?.chart?.pause?.();
-    });
-    ScrollTrigger.getAll().forEach((st) => st.pause());
-  }
-
-  // Space key - resume
-  if (event.key === ' ') {
-    Object.values(sections).forEach((section) => {
-      section?.chart?.resume?.();
-    });
-    ScrollTrigger.getAll().forEach((st) => st.play());
-  }
-}
-
-/* -----------------------------------------------------------------------
    Error Boundary
    ----------------------------------------------------------------------- */
 window.addEventListener('error', (event) => {
@@ -124,8 +102,8 @@ async function init() {
   console.log('[App] Initializing Wedding Invitation...');
 
   try {
-    // Initialize motion system (fonts, images, reduced motion)
-    motionSystem = await initMotion();
+    // Initialize motion system (fonts, images)
+    await initMotion();
 
     // Initialize scroll system
     scrollSystem = await initScroll();
@@ -136,30 +114,14 @@ async function init() {
     // Global event listeners
     window.addEventListener('resize', handleResize);
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    document.addEventListener('keydown', handleKeydown);
 
     // Initial refresh after everything is set up
     setTimeout(refreshAll, 0);
 
-    // Mark as loaded for CSS transitions
-    document.documentElement.classList.add('is-loaded');
-
     console.log('[App] Initialization complete');
-
-    // Expose for debugging
-    window.__INVITATION__ = {
-      sections,
-      scrollSystem,
-      motionSystem,
-      gsap,
-      ScrollTrigger,
-      refresh: refreshAll,
-    };
 
   } catch (error) {
     console.error('[App] Initialization failed:', error);
-    // Show fallback content
-    document.documentElement.classList.add('is-error');
   }
 }
 
@@ -169,13 +131,11 @@ async function init() {
 function destroy() {
   window.removeEventListener('resize', handleResize);
   document.removeEventListener('visibilitychange', handleVisibilityChange);
-  document.removeEventListener('keydown', handleKeydown);
 
   Object.values(sections).forEach((section) => {
     section?.kill?.();
   });
 
-  motionSystem?.kill?.();
   scrollSystem?.kill?.();
   ScrollTrigger.getAll().forEach((st) => st.kill());
 
