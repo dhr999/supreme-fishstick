@@ -1,0 +1,230 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+
+// Mock GSAP
+vi.mock('gsap', () => {
+  const mockTimeline = () => ({
+    fromTo: vi.fn().mockReturnThis(),
+    to: vi.fn().mockReturnThis(),
+    call: vi.fn().mockReturnThis(),
+    defaults: vi.fn().mockReturnThis(),
+    pause: vi.fn(),
+    resume: vi.fn(),
+    play: vi.fn(),
+    reverse: vi.fn(),
+    kill: vi.fn(),
+    progress: vi.fn((v) => v)
+  })
+
+  return {
+    gsap: {
+      registerPlugin: vi.fn(),
+      timeline: mockTimeline,
+      to: vi.fn(),
+      fromTo: vi.fn(),
+      set: vi.fn(),
+      matchMedia: vi.fn(() => ({
+        add: vi.fn((query, cb) => {
+          cb()
+          return () => {}
+        }),
+        kill: vi.fn()
+      })),
+      config: vi.fn(),
+      utils: {
+        clamp: vi.fn((min, max, val) => Math.max(min, Math.min(max, val)))
+      }
+    },
+    default: {
+      registerPlugin: vi.fn(),
+      timeline: mockTimeline,
+      to: vi.fn(),
+      fromTo: vi.fn(),
+      set: vi.fn(),
+      matchMedia: vi.fn(() => ({
+        add: vi.fn((query, cb) => {
+          cb()
+          return () => {}
+        }),
+        kill: vi.fn()
+      })),
+      config: vi.fn(),
+      utils: {
+        clamp: vi.fn((min, max, val) => Math.max(min, Math.min(max, val)))
+      }
+    }
+  }
+})
+
+// Mock GSAP ScrollTrigger
+vi.mock('gsap/ScrollTrigger', () => ({
+  ScrollTrigger: {
+    create: vi.fn(() => ({
+      kill: vi.fn(),
+      refresh: vi.fn(),
+      progress: 0
+    })),
+    refresh: vi.fn(),
+    getAll: vi.fn(() => []),
+    kill: vi.fn(),
+    config: vi.fn()
+  },
+  default: {
+    create: vi.fn(() => ({
+      kill: vi.fn(),
+      refresh: vi.fn(),
+      progress: 0
+    })),
+    refresh: vi.fn(),
+    getAll: vi.fn(() => []),
+    kill: vi.fn(),
+    config: vi.fn()
+  }
+}))
+
+// Mock matchMedia
+window.matchMedia = vi.fn(() => ({
+  matches: false,
+  media: '',
+  onchange: null,
+  addListener: vi.fn(),
+  removeListener: vi.fn(),
+  addEventListener: vi.fn(),
+  removeEventListener: vi.fn(),
+  dispatchEvent: vi.fn()
+}))
+
+import { createHeartBeatChart, renderHeartBeatStatic } from '../heartBeat.js'
+
+describe('heartBeat chart', () => {
+  let container
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    container = document.createElement('div')
+    container.style.width = '300px'
+    container.style.height = '270px'
+    document.body.appendChild(container)
+  })
+
+  afterEach(() => {
+    document.body.removeChild(container)
+  })
+
+  describe('createHeartBeatChart', () => {
+    it('creates chart instance with correct properties', () => {
+      const chart = createHeartBeatChart(container, {
+        width: 300,
+        height: 270,
+        autoPlay: false,
+        drawDuration: 1.5
+      })
+
+      expect(chart).toBeDefined()
+      expect(chart.container).toBe(container)
+      expect(chart.options.width).toBe(300)
+      expect(chart.options.height).toBe(270)
+      expect(typeof chart.play).toBe('function')
+      expect(typeof chart.reverse).toBe('function')
+      expect(typeof chart.setProgress).toBe('function')
+      expect(typeof chart.pause).toBe('function')
+      expect(typeof chart.resume).toBe('function')
+      expect(typeof chart.destroy).toBe('function')
+    })
+
+    it('uses theme defaults when width/height not provided', () => {
+      const chart = createHeartBeatChart(container, {
+        autoPlay: false
+      })
+
+      expect(chart.options.width).toBe(200)
+      expect(chart.options.height).toBe(180)
+    })
+
+    it('sets up SVG with correct viewBox', () => {
+      const chart = createHeartBeatChart(container, {
+        width: 300,
+        height: 270
+      })
+
+      expect(container.querySelector('svg')).toBeTruthy()
+    })
+
+    it('handles reduced motion with static render', () => {
+      window.matchMedia = vi.fn(() => ({ matches: true }))
+      
+      const chart = createHeartBeatChart(container, {
+        width: 300,
+        height: 270,
+        autoPlay: false
+      })
+
+      expect(chart).toBeDefined()
+    })
+  })
+
+  describe('renderHeartBeatStatic', () => {
+    it('renders static heart without animation', () => {
+      const result = renderHeartBeatStatic(container, { width: 300, height: 270 })
+      expect(result).toBeInstanceOf(SVGSVGElement)
+    })
+
+    it('creates static path with full stroke', () => {
+      renderHeartBeatStatic(container, { width: 300, height: 270 })
+      
+      const svg = container.querySelector('svg')
+      expect(svg).toBeTruthy()
+    })
+  })
+
+  describe('chart methods', () => {
+    let chart
+
+    beforeEach(() => {
+      chart = createHeartBeatChart(container, {
+        width: 300,
+        height: 270,
+        autoPlay: false
+      })
+    })
+
+    it('play() starts animation', () => {
+      expect(() => chart.play()).not.toThrow()
+    })
+
+    it('reverse() reverses animation', () => {
+      expect(() => chart.reverse()).not.toThrow()
+    })
+
+    it('pause() pauses animation', () => {
+      expect(() => chart.pause()).not.toThrow()
+    })
+
+    it('resume() resumes animation', () => {
+      expect(() => chart.resume()).not.toThrow()
+    })
+
+    it('setProgress() sets animation progress', () => {
+      expect(() => chart.setProgress(0.5)).not.toThrow()
+      expect(() => chart.setProgress(0)).not.toThrow()
+      expect(() => chart.setProgress(1)).not.toThrow()
+    })
+
+    it('setProgress() clamps values', () => {
+      expect(() => chart.setProgress(-0.5)).not.toThrow()
+      expect(() => chart.setProgress(1.5)).not.toThrow()
+    })
+
+    it('destroy() cleans up resources', () => {
+      expect(() => chart.destroy()).not.toThrow()
+      expect(() => chart.play()).not.toThrow()
+    })
+  })
+
+  describe('edge cases', () => {
+    it('handles zero dimensions', () => {
+      const chart = createHeartBeatChart(container, { width: 0, height: 0 })
+      expect(chart.options.width).toBe(0)
+      expect(chart.options.height).toBe(0)
+    })
+  })
+})

@@ -7,6 +7,7 @@ import {
   createChartContainer,
   addHeartGradient,
   addGlowFilter,
+  addDropShadowFilter,
   preparePathForDrawing,
   animatePathDraw,
   createDrawTimeline,
@@ -15,7 +16,17 @@ import {
   makeResponsive,
   applyChartTheme,
 } from './shared/svg-helpers.js';
-import { chartPaths, chartColors, chartSizes, chartDurations, chartEasings, chartViewBoxes } from './shared/theme.js';
+import {
+  createSVG,
+} from '../lib/utils.js';
+import {
+  chartPaths,
+  chartColors,
+  chartSizes,
+  chartDurations,
+  chartEasings,
+  chartViewBoxes,
+} from './shared/theme.js';
 
 /* -----------------------------------------------------------------------
    HeartBeat Chart Class
@@ -57,7 +68,11 @@ export class HeartBeatChart {
   }
 
   createSVG() {
-    const { svg, defs } = createChartContainer(this.options.width, this.options.height, 'heartbeat-chart');
+    const { svg, defs } = createChartContainer(
+      this.options.width,
+      this.options.height,
+      'heartbeat-chart'
+    );
 
     // Add gradients
     addHeartGradient(defs, 'heart-gradient');
@@ -199,33 +214,48 @@ export class HeartBeatChart {
       this.pulseTimeline.kill();
     }
 
-    this.pulseTimeline = gsap.timeline({ repeat: -1, repeatDelay: this.options.pulseInterval / 1000 });
-
-    // Scale pulse
-    this.pulseTimeline.to(this.pathGroup, {
-      scale: 1.05,
-      transformOrigin: 'center center',
-      duration: 0.4,
-      ease: 'power1.out',
-    }).to(this.pathGroup, {
-      scale: 1,
-      transformOrigin: 'center center',
-      duration: 0.6,
-      ease: 'elastic.out(1, 0.5)',
+    this.pulseTimeline = gsap.timeline({
+      repeat: -1,
+      repeatDelay: this.options.pulseInterval / 1000,
     });
 
+    // Scale pulse
+    this.pulseTimeline
+      .to(this.pathGroup, {
+        scale: 1.05,
+        transformOrigin: 'center center',
+        duration: 0.4,
+        ease: 'power1.out',
+      })
+      .to(this.pathGroup, {
+        scale: 1,
+        transformOrigin: 'center center',
+        duration: 0.6,
+        ease: 'elastic.out(1, 0.5)',
+      });
+
     // Glow pulse
-    this.pulseTimeline.to(this.glowPath, {
-      opacity: 0.6,
-      strokeWidth: (this.options.strokeWidth || chartSizes.strokeWidthBold) + 8,
-      duration: 0.4,
-      ease: 'power1.out',
-    }, 0).to(this.glowPath, {
-      opacity: 0.3,
-      strokeWidth: (this.options.strokeWidth || chartSizes.strokeWidthBold) + 4,
-      duration: 0.6,
-      ease: 'elastic.out(1, 0.5)',
-    }, 0);
+    this.pulseTimeline
+      .to(
+        this.glowPath,
+        {
+          opacity: 0.6,
+          strokeWidth: (this.options.strokeWidth || chartSizes.strokeWidthBold) + 8,
+          duration: 0.4,
+          ease: 'power1.out',
+        },
+        0
+      )
+      .to(
+        this.glowPath,
+        {
+          opacity: 0.3,
+          strokeWidth: (this.options.strokeWidth || chartSizes.strokeWidthBold) + 4,
+          duration: 0.6,
+          ease: 'elastic.out(1, 0.5)',
+        },
+        0
+      );
   }
 
   // Trigger sparkle burst
@@ -267,11 +297,15 @@ export class HeartBeatChart {
       scale: 1,
       transformOrigin: 'center center',
       duration: 0.2,
-    }).to([this.heartPath, this.glowPath, this.shadowPath], {
-      strokeDashoffset: this.heartLength,
-      duration,
-      ease: chartEasings.drawFast,
-    }, 0);
+    }).to(
+      [this.heartPath, this.glowPath, this.shadowPath],
+      {
+        strokeDashoffset: this.heartLength,
+        duration,
+        ease: chartEasings.drawFast,
+      },
+      0
+    );
     this.pulseTimeline?.kill();
     this.isPlaying = false;
     return tl;

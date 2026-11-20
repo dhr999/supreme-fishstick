@@ -39,37 +39,35 @@ export function radToDeg(rad) {
    Easing Functions (for non-GSAP use)
    ----------------------------------------------------------------------- */
 export const easing = {
-  linear: (t) => t,
-  easeInQuad: (t) => t * t,
-  easeOutQuad: (t) => t * (2 - t),
-  easeInOutQuad: (t) => (t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t),
-  easeInCubic: (t) => t * t * t,
-  easeOutCubic: (t) => 1 - Math.pow(1 - t, 3),
-  easeInOutCubic: (t) =>
-    t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2,
-  easeInQuart: (t) => t * t * t * t,
-  easeOutQuart: (t) => 1 - Math.pow(1 - t, 4),
-  easeInOutQuart: (t) =>
-    t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2,
-  easeInExpo: (t) => (t === 0 ? 0 : Math.pow(2, 10 * (t - 1))),
-  easeOutExpo: (t) => (t === 1 ? 1 : 1 - Math.pow(2, -10 * t)),
-  easeInOutExpo: (t) => {
+  linear: t => t,
+  easeInQuad: t => t * t,
+  easeOutQuad: t => t * (2 - t),
+  easeInOutQuad: t => (t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t),
+  easeInCubic: t => t * t * t,
+  easeOutCubic: t => 1 - Math.pow(1 - t, 3),
+  easeInOutCubic: t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+  easeInQuart: t => t * t * t * t,
+  easeOutQuart: t => 1 - Math.pow(1 - t, 4),
+  easeInOutQuart: t => (t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2),
+  easeInExpo: t => (t === 0 ? 0 : Math.pow(2, 10 * (t - 1))),
+  easeOutExpo: t => (t === 1 ? 1 : 1 - Math.pow(2, -10 * t)),
+  easeInOutExpo: t => {
     if (t === 0) return 0;
     if (t === 1) return 1;
     if (t < 0.5) return Math.pow(2, 20 * t - 10) / 2;
     return (2 - Math.pow(2, -20 * t + 10)) / 2;
   },
-  easeInBack: (t) => {
+  easeInBack: t => {
     const c1 = 1.70158;
     const c3 = c1 + 1;
     return c3 * t * t * t - c1 * t * t;
   },
-  easeOutBack: (t) => {
+  easeOutBack: t => {
     const c1 = 1.70158;
     const c3 = c1 + 1;
     return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
   },
-  easeInOutBack: (t) => {
+  easeInOutBack: t => {
     const c1 = 1.70158;
     const c2 = c1 * 1.525;
     return t < 0.5
@@ -102,7 +100,7 @@ export function createElement(tag, attributes = {}, children = []) {
       el.setAttribute(key, value);
     }
   });
-  children.forEach((child) => {
+  children.forEach(child => {
     if (typeof child === 'string') {
       el.appendChild(document.createTextNode(child));
     } else if (child instanceof Node) {
@@ -149,7 +147,7 @@ export function createSVG(tag, attributes = {}) {
 
 export function createSVGElement(tag, attributes = {}, children = []) {
   const el = createSVG(tag, attributes);
-  children.forEach((child) => {
+  children.forEach(child => {
     if (child instanceof Node) {
       el.appendChild(child);
     }
@@ -164,14 +162,14 @@ export function setSVGAttributes(element, attributes) {
 }
 
 export function pathLength(path) {
-  if (path instanceof SVGPathElement) {
+  if (path && typeof path.getTotalLength === 'function') {
     return path.getTotalLength();
   }
   return 0;
 }
 
 export function getPointAtLength(path, length) {
-  if (path instanceof SVGPathElement) {
+  if (path && typeof path.getPointAtLength === 'function') {
     return path.getPointAtLength(length);
   }
   return { x: 0, y: 0 };
@@ -195,19 +193,19 @@ export function createRect(x, y, width, height, attributes = {}) {
 
 export function createGroup(attributes = {}, children = []) {
   const g = createSVG('g', attributes);
-  children.forEach((child) => g.appendChild(child));
+  children.forEach(child => g.appendChild(child));
   return g;
 }
 
 export function createDefs(children = []) {
   const defs = createSVG('defs');
-  children.forEach((child) => defs.appendChild(child));
+  children.forEach(child => defs.appendChild(child));
   return defs;
 }
 
 export function createGradient(type, id, stops, attributes = {}) {
   const gradient = createSVG(type, { id, ...attributes });
-  stops.forEach((stop) => {
+  stops.forEach(stop => {
     gradient.appendChild(createSVG('stop', stop));
   });
   return gradient;
@@ -249,7 +247,17 @@ export function fitViewBoxToContainer(svg, container, padding = 0) {
    Color Helpers
    ----------------------------------------------------------------------- */
 export function hexToRgb(hex) {
-  const result = /^#?([a-f\d]{2})([a-f\d]{3})([a-f\d]{2})$/i.exec(hex);
+  // Handle 3-char hex (#rgb) and 6-char hex (#rrggbb)
+  const shorthand = /^#?([a-f\d])([a-f\d])([a-f\d])$/i.exec(hex);
+  if (shorthand) {
+    return {
+      r: parseInt(shorthand[1] + shorthand[1], 16),
+      g: parseInt(shorthand[2] + shorthand[2], 16),
+      b: parseInt(shorthand[3] + shorthand[3], 16),
+    };
+  }
+
+  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
   return result
     ? {
         r: parseInt(result[1], 16),
@@ -315,11 +323,11 @@ export function rafLoop(callback) {
    Promise Helpers
    ----------------------------------------------------------------------- */
 export function wait(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 export function waitForFrame(count = 1) {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     let frames = 0;
     function check() {
       frames++;
@@ -343,10 +351,8 @@ export const device = {
   isTouch: () => 'ontouchstart' in window || navigator.maxTouchPoints > 0,
   isIOS: () => /iPad|iPhone|iPod/.test(navigator.userAgent),
   isAndroid: () => /Android/.test(navigator.userAgent),
-  prefersReducedMotion: () =>
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  prefersDark: () =>
-    window.matchMedia('(prefers-color-scheme: dark)').matches,
+  prefersReducedMotion: () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  prefersDark: () => window.matchMedia('(prefers-color-scheme: dark)').matches,
 };
 
 /* -----------------------------------------------------------------------
