@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#fafaf9" />
+      <stop offset="100%" style="stop-color:#fefce8" />
+    </linearGradient>
+    <linearGradient id="heartGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#e65c7d" />
+      <stop offset="50%" style="stop-color:#d63a5e" />
+      <stop offset="100%" style="stop-color:#c22a4d" />
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#f5d742" />
+      <stop offset="50%" style="stop-color:#d4af37" />
+      <stop offset="100%" style="stop-color:#c9a84c" />
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)" />
+  <circle cx="600" cy="315" r="200" fill="url(#heartGrad)" opacity="0.1" />
+  <path d="M600,500 C600,500 350,350 350,200 C350,80 480,0 600,120 C720,0 850,80 850,200 C850,350 600,500 600,500 Z" fill="url(#heartGrad)" />
+  <text x="600" y="280" font-family="Georgia, serif" font-size="72" font-weight="400" fill="#1c1917" text-anchor="middle" letter-spacing="-2">Emma & James</text>
+  <text x="600" y="370" font-family="cursive" font-size="48" fill="#d4af37" text-anchor="middle">October 12, 2024</text>
+  <text x="600" y="450" font-family="system-ui" font-size="24" fill="#78716c" text-anchor="middle">Wedding Invitation</text>
+</svg>

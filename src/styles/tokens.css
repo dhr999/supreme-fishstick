@@ -1,0 +1,277 @@
+/* ==========================================================================
+   Design Tokens - Wedding Invitation
+   All colors, fonts, spacing, and motion values as CSS custom properties
+   ========================================================================== */
+
+:root {
+  /* -----------------------------------------------------------------------
+     Color Palette - Warm Romantic Elegance
+     ----------------------------------------------------------------------- */
+  /* Primary - Warm rose/gold family */
+  --color-primary-50: #fdf2f5;
+  --color-primary-100: #fce4ec;
+  --color-primary-200: #f8bdc9;
+  --color-primary-300: #f08aa8;
+  --color-primary-400: #e65c7d;
+  --color-primary-500: #d63a5e;  /* Main brand color */
+  --color-primary-600: #c22a4d;
+  --color-primary-700: #a3203e;
+  --color-primary-800: #881e36;
+  --color-primary-900: #721b30;
+
+  /* Secondary - Deep charcoal (not black) */
+  --color-secondary-50: #f5f5f4;
+  --color-secondary-100: #e7e5e4;
+  --color-secondary-200: #d6d3d1;
+  --color-secondary-300: #a8a29e;
+  --color-secondary-400: #78716c;
+  --color-secondary-500: #57534e;
+  --color-secondary-600: #44403c;
+  --color-secondary-700: #3d3935;
+  --color-secondary-800: #292524;
+  --color-secondary-900: #1c1917;  /* Main text color */
+
+  /* Accent - Champagne/sage for backgrounds */
+  --color-accent-50: #fefce8;
+  --color-accent-100: #fef9c3;
+  --color-accent-200: #fef08a;
+  --color-accent-300: #fde047;
+  --color-accent-400: #facc15;
+  --color-accent-500: #eab308;
+  --color-accent-600: #ca8a04;
+  --color-accent-700: #a16207;
+  --color-accent-800: #854d0e;
+  --color-accent-900: #713f12;
+
+  /* Sage/green accent for variety */
+  --color-sage-50: #f6fef9;
+  --color-sage-100: #e8fdf2;
+  --color-sage-200: #d1fadf;
+  --color-sage-300: #a8f4c5;
+  --color-sage-400: #6ee8a7;
+  --color-sage-500: #34d399;
+  --color-sage-600: #10b981;
+  --color-sage-700: #059669;
+  --color-sage-800: #047857;
+  --color-sage-900: #065f46;
+
+  /* Semantic colors */
+  --color-text-primary: var(--color-secondary-900);
+  --color-text-secondary: var(--color-secondary-600);
+  --color-text-muted: var(--color-secondary-400);
+  --color-text-inverse: #ffffff;
+
+  --color-bg-primary: #fafaf9;           /* Near white */
+  --color-bg-secondary: var(--color-accent-50);
+  --color-bg-tertiary: var(--color-sage-50);
+  --color-bg-card: #ffffff;
+  --color-bg-dark: var(--color-secondary-900);
+
+  --color-border-light: var(--color-secondary-100);
+  --color-border-medium: var(--color-secondary-200);
+  --color-border-focus: var(--color-primary-500);
+
+  --color-ring-gold: #d4af37;
+  --color-ring-rose: #e8b4b8;
+
+  /* -----------------------------------------------------------------------
+     Typography
+     ----------------------------------------------------------------------- */
+  /* Display: Elegant serif for headlines */
+  --font-display: 'Playfair Display', 'Cormorant Garamond', Georgia, serif;
+  /* Body: Clean sans-serif for readability */
+  --font-body: 'DM Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  /* Script: For signatures and romantic accents */
+  --font-script: 'Great Vibes', 'Dancing Script', cursive;
+
+  /* Font sizes - Modular scale (1.25 ratio) */
+  --text-xs: 0.75rem;      /* 12px */
+  --text-sm: 0.875rem;     /* 14px */
+  --text-base: 1rem;       /* 16px */
+  --text-lg: 1.125rem;     /* 18px */
+  --text-xl: 1.25rem;      /* 20px */
+  --text-2xl: 1.563rem;    /* 25px */
+  --text-3xl: 1.953rem;    /* 31px */
+  --text-4xl: 2.441rem;    /* 39px */
+  --text-5xl: 3.052rem;    /* 49px */
+  --text-6xl: 3.815rem;    /* 61px */
+
+  /* Fluid type clamp (min, preferred, max) */
+  --text-fluid-sm: clamp(0.875rem, 0.85rem + 0.125vw, 1rem);
+  --text-fluid-base: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+  --text-fluid-lg: clamp(1.125rem, 1.05rem + 0.375vw, 1.375rem);
+  --text-fluid-xl: clamp(1.25rem, 1.15rem + 0.5vw, 1.75rem);
+  --text-fluid-2xl: clamp(1.563rem, 1.4rem + 0.8vw, 2.25rem);
+  --text-fluid-3xl: clamp(1.953rem, 1.7rem + 1.25vw, 3rem);
+  --text-fluid-4xl: clamp(2.441rem, 2.1rem + 1.7vw, 4rem);
+  --text-fluid-5xl: clamp(3.052rem, 2.5rem + 2.75vw, 5.5rem);
+  --text-fluid-6xl: clamp(3.815rem, 3rem + 4vw, 7rem);
+
+  /* Line heights */
+  --leading-tight: 1.1;
+  --leading-snug: 1.375;
+  --leading-normal: 1.6;
+  --leading-relaxed: 1.75;
+  --leading-loose: 2;
+
+  /* Font weights */
+  --font-light: 300;
+  --font-normal: 400;
+  --font-medium: 500;
+  --font-semibold: 600;
+  --font-bold: 700;
+
+  /* -----------------------------------------------------------------------
+     Spacing Scale (8px base)
+     ----------------------------------------------------------------------- */
+  --space-0: 0;
+  --space-1: 0.25rem;   /* 4px */
+  --space-2: 0.5rem;    /* 8px */
+  --space-3: 0.75rem;   /* 12px */
+  --space-4: 1rem;      /* 16px */
+  --space-5: 1.25rem;   /* 20px */
+  --space-6: 1.5rem;    /* 24px */
+  --space-8: 2rem;      /* 32px */
+  --space-10: 2.5rem;   /* 40px */
+  --space-12: 3rem;     /* 48px */
+  --space-16: 4rem;     /* 64px */
+  --space-20: 5rem;     /* 80px */
+  --space-24: 6rem;     /* 96px */
+  --space-32: 8rem;     /* 128px */
+
+  /* Fluid spacing */
+  --space-fluid-sm: clamp(1rem, 0.5rem + 2.5vw, 2rem);
+  --space-fluid-md: clamp(2rem, 1rem + 5vw, 4rem);
+  --space-fluid-lg: clamp(4rem, 2rem + 10vw, 8rem);
+
+  /* -----------------------------------------------------------------------
+     Border Radius
+     ----------------------------------------------------------------------- */
+  --radius-none: 0;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-full: 9999px;
+
+  /* -----------------------------------------------------------------------
+     Shadows
+     ----------------------------------------------------------------------- */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  --shadow-inner: inset 0 2px 4px 0 rgb(0 0 0 / 0.05);
+  --shadow-glow: 0 0 30px -5px rgb(214 58 94 / 0.3);
+  --shadow-glow-gold: 0 0 30px -5px rgb(212 175 55 / 0.4);
+
+  /* -----------------------------------------------------------------------
+     Transitions & Easing
+     ----------------------------------------------------------------------- */
+  --duration-fast: 150ms;
+  --duration-normal: 300ms;
+  --duration-slow: 500ms;
+  --duration-slower: 800ms;
+  --duration-slowest: 1200ms;
+
+  /* GSAP-compatible easings as cubic-bezier */
+  --ease-linear: linear;
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Custom easings matching GSAP */
+  --ease-power1-out: cubic-bezier(0.25, 0, 0.5, 1);
+  --ease-power2-out: cubic-bezier(0.1, 0, 0.25, 1);
+  --ease-power3-out: cubic-bezier(0.05, 0, 0.15, 1);
+  --ease-power4-out: cubic-bezier(0.02, 0, 0.08, 1);
+  --ease-power1-in: cubic-bezier(0.5, 0, 0.75, 1);
+  --ease-power2-in: cubic-bezier(0.75, 0, 0.9, 1);
+  --ease-power3-in: cubic-bezier(0.85, 0, 0.95, 1);
+  --ease-power1-in-out: cubic-bezier(0.5, 0, 0.5, 1);
+  --ease-power2-in-out: cubic-bezier(0.75, 0, 0.25, 1);
+  --ease-power3-in-out: cubic-bezier(0.85, 0, 0.15, 1);
+
+  /* Exponential / Elastic / Back approximations */
+  --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-expo-in-out: cubic-bezier(0.87, 0, 0.13, 1);
+  --ease-back-out: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-back-in-out: cubic-bezier(0.68, -0.55, 0.27, 1.55);
+
+  /* -----------------------------------------------------------------------
+     Z-Index Scale
+     ----------------------------------------------------------------------- */
+  --z-base: 1;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-fixed: 300;
+  --z-modal-backdrop: 400;
+  --z-modal: 500;
+  --z-popover: 600;
+  --z-tooltip: 700;
+  --z-toast: 800;
+
+  /* -----------------------------------------------------------------------
+     Breakpoints (for reference in JS)
+     ----------------------------------------------------------------------- */
+  --bp-sm: 640px;
+  --bp-md: 768px;
+  --bp-lg: 1024px;
+  --bp-xl: 1280px;
+  --bp-2xl: 1536px;
+
+  /* -----------------------------------------------------------------------
+     SVG/Chart Specific
+     ----------------------------------------------------------------------- */
+  --chart-stroke-width: 2.5;
+  --chart-stroke-width-bold: 4;
+  --chart-marker-size: 8;
+  --chart-marker-size-lg: 12;
+  --chart-heart-color: var(--color-primary-500);
+  --chart-path-color: var(--color-secondary-300);
+  --chart-path-color-active: var(--color-primary-500);
+  --chart-milestone-color: var(--color-ring-gold);
+  --chart-ring-color-1: var(--color-ring-gold);
+  --chart-ring-color-2: var(--color-ring-rose);
+}
+
+/* -----------------------------------------------------------------------
+   Dark Mode Override (optional - for future)
+   ----------------------------------------------------------------------- */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-text-primary: #fafaf9;
+    --color-text-secondary: #d6d3d1;
+    --color-text-muted: #a8a29e;
+    --color-bg-primary: #1c1917;
+    --color-bg-secondary: #292524;
+    --color-bg-tertiary: #3d3935;
+    --color-bg-card: #292524;
+    --color-border-light: #44403c;
+    --color-border-medium: #57534e;
+  }
+}
+
+/* -----------------------------------------------------------------------
+   Reduced Motion - Disable animations globally
+   ----------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+    --duration-slow: 0ms;
+    --duration-slower: 0ms;
+    --duration-slowest: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
