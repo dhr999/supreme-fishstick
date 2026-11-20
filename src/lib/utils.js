@@ -162,14 +162,14 @@ export function setSVGAttributes(element, attributes) {
 }
 
 export function pathLength(path) {
-  if (path && typeof path.getTotalLength === 'function') {
+  if (path && typeof path.getTotalLength === 'function' && path.tagName === 'path') {
     return path.getTotalLength();
   }
   return 0;
 }
 
 export function getPointAtLength(path, length) {
-  if (path && typeof path.getPointAtLength === 'function') {
+  if (path && typeof path.getPointAtLength === 'function' && path.tagName === 'path') {
     return path.getPointAtLength(length);
   }
   return { x: 0, y: 0 };

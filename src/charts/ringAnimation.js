@@ -17,7 +17,17 @@ import {
   makeResponsive,
   applyChartTheme,
 } from './shared/svg-helpers.js';
-import { chartPaths, chartColors, chartSizes, chartDurations, chartEasings, chartViewBoxes } from './shared/theme.js';
+import {
+  createSVG,
+} from '../lib/utils.js';
+import {
+  chartPaths,
+  chartColors,
+  chartSizes,
+  chartDurations,
+  chartEasings,
+  chartViewBoxes,
+} from './shared/theme.js';
 
 /* -----------------------------------------------------------------------
    RingAnimation Chart Class
@@ -62,7 +72,11 @@ export class RingAnimationChart {
   }
 
   createSVG() {
-    const { svg, defs } = createChartContainer(this.options.width, this.options.height, 'ring-chart');
+    const { svg, defs } = createChartContainer(
+      this.options.width,
+      this.options.height,
+      'ring-chart'
+    );
 
     // Gradients for each ring
     addRingGradient(defs, 'ring1-gradient', chartColors.goldLight, chartColors.goldDark);
@@ -180,7 +194,7 @@ export class RingAnimationChart {
 
     const sparkleGroup = createSVG('g', { class: 'ring-sparkles' });
 
-    sparklePositions.forEach((pos) => {
+    sparklePositions.forEach(pos => {
       const sparkle = createSparkle(pos.x, pos.y, chartSizes.sparkleSize, chartColors.gold);
       sparkle.style.opacity = '0';
       this.sparkles.push(sparkle);
@@ -209,7 +223,8 @@ export class RingAnimationChart {
 
     // Ring 2 starts drawing after interlockDelay
     if (progress > this.options.interlockDelay) {
-      const ring2Progress = (progress - this.options.interlockDelay) / (1 - this.options.interlockDelay);
+      const ring2Progress =
+        (progress - this.options.interlockDelay) / (1 - this.options.interlockDelay);
       animatePathDraw(this.ring2, ring2Progress, this.ring2Length);
       animatePathDraw(this.ring2Glow, ring2Progress, this.ring2Length);
     }
@@ -235,10 +250,23 @@ export class RingAnimationChart {
     });
 
     // Ring 1 draws
-    tl.to({}, { duration: this.options.drawDuration * (1 - this.options.interlockDelay), ease: chartEasings.draw });
+    tl.to(
+      {},
+      {
+        duration: this.options.drawDuration * (1 - this.options.interlockDelay),
+        ease: chartEasings.draw,
+      }
+    );
 
     // Ring 2 draws (overlapping)
-    tl.to({}, { duration: this.options.drawDuration * this.options.interlockDelay, ease: chartEasings.draw }, `-=${this.options.drawDuration * this.options.interlockDelay}`);
+    tl.to(
+      {},
+      {
+        duration: this.options.drawDuration * this.options.interlockDelay,
+        ease: chartEasings.draw,
+      },
+      `-=${this.options.drawDuration * this.options.interlockDelay}`
+    );
 
     return tl;
   }
@@ -295,11 +323,15 @@ export class RingAnimationChart {
 
   reverse(duration = chartDurations.drawFast) {
     const tl = gsap.timeline();
-    tl.to([this.ring1, this.ring1Glow, this.ring2, this.ring2Glow], {
-      strokeDashoffset: (i) => i < 2 ? this.ring1Length : this.ring2Length,
-      duration,
-      ease: chartEasings.drawFast,
-    }, 0);
+    tl.to(
+      [this.ring1, this.ring1Glow, this.ring2, this.ring2Glow],
+      {
+        strokeDashoffset: i => (i < 2 ? this.ring1Length : this.ring2Length),
+        duration,
+        ease: chartEasings.drawFast,
+      },
+      0
+    );
     gsap.killTweensOf(this.ringGroup);
     gsap.killTweensOf([this.ring1Glow, this.ring2Glow]);
     this.isPlaying = false;
@@ -323,40 +355,67 @@ export class RingAnimationChart {
     const tl = gsap.timeline();
 
     // Rotate rings slightly in opposite directions
-    tl.to(this.ring1, {
-      rotation: 15,
-      transformOrigin: 'center center',
-      duration: 0.8,
-      ease: 'power2.inOut',
-    }, 0).to(this.ring2, {
-      rotation: -15,
-      transformOrigin: 'center center',
-      duration: 0.8,
-      ease: 'power2.inOut',
-    }, 0).to(this.ring1, {
-      rotation: 0,
-      transformOrigin: 'center center',
-      duration: 0.8,
-      ease: 'elastic.out(1, 0.5)',
-    }, 0.8).to(this.ring2, {
-      rotation: 0,
-      transformOrigin: 'center center',
-      duration: 0.8,
-      ease: 'elastic.out(1, 0.5)',
-    }, 0.8);
+    tl.to(
+      this.ring1,
+      {
+        rotation: 15,
+        transformOrigin: 'center center',
+        duration: 0.8,
+        ease: 'power2.inOut',
+      },
+      0
+    )
+      .to(
+        this.ring2,
+        {
+          rotation: -15,
+          transformOrigin: 'center center',
+          duration: 0.8,
+          ease: 'power2.inOut',
+        },
+        0
+      )
+      .to(
+        this.ring1,
+        {
+          rotation: 0,
+          transformOrigin: 'center center',
+          duration: 0.8,
+          ease: 'elastic.out(1, 0.5)',
+        },
+        0.8
+      )
+      .to(
+        this.ring2,
+        {
+          rotation: 0,
+          transformOrigin: 'center center',
+          duration: 0.8,
+          ease: 'elastic.out(1, 0.5)',
+        },
+        0.8
+      );
 
     // Scale pulse
-    tl.to(this.ringGroup, {
-      scale: 1.1,
-      transformOrigin: 'center center',
-      duration: 0.4,
-      ease: 'power2.out',
-    }, 0).to(this.ringGroup, {
-      scale: 1,
-      transformOrigin: 'center center',
-      duration: 0.6,
-      ease: 'elastic.out(1, 0.5)',
-    }, 0.4);
+    tl.to(
+      this.ringGroup,
+      {
+        scale: 1.1,
+        transformOrigin: 'center center',
+        duration: 0.4,
+        ease: 'power2.out',
+      },
+      0
+    ).to(
+      this.ringGroup,
+      {
+        scale: 1,
+        transformOrigin: 'center center',
+        duration: 0.6,
+        ease: 'elastic.out(1, 0.5)',
+      },
+      0.4
+    );
 
     return tl;
   }
@@ -394,7 +453,9 @@ export function renderRingAnimationStatic(container, options = {}) {
   addRingGradient(defs, 'ring2-gradient-static', chartColors.roseLight, chartColors.roseDark);
 
   const ring1 = createSVG('circle', {
-    cx, cy, r: r1,
+    cx,
+    cy,
+    r: r1,
     fill: 'none',
     stroke: 'url(#ring1-gradient-static)',
     'stroke-width': chartSizes.strokeWidthBold,
@@ -402,7 +463,9 @@ export function renderRingAnimationStatic(container, options = {}) {
   });
 
   const ring2 = createSVG('circle', {
-    cx, cy, r: r2,
+    cx,
+    cy,
+    r: r2,
     fill: 'none',
     stroke: 'url(#ring2-gradient-static)',
     'stroke-width': chartSizes.strokeWidthBold,

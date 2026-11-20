@@ -2,6 +2,7 @@
    Chart SVG Helpers - Reusable SVG creation utilities for charts
    ========================================================================== */
 
+import { gsap } from 'gsap';
 import {
   createSVG,
   createSVGElement,
@@ -39,45 +40,85 @@ export function createChartContainer(width = 400, height = 400, className = '') 
    Gradient Creators for Charts
    ----------------------------------------------------------------------- */
 export function addHeartGradient(defs, id = 'heart-gradient') {
-  return createLinearGradient(id, [
-    { offset: '0%', 'stop-color': 'var(--color-primary-400)', 'stop-opacity': '1' },
-    { offset: '50%', 'stop-color': 'var(--color-primary-500)', 'stop-opacity': '1' },
-    { offset: '100%', 'stop-color': 'var(--color-primary-600)', 'stop-opacity': '1' },
-  ], '0%', '0%', '100%', '100%');
+  return createLinearGradient(
+    id,
+    [
+      { offset: '0%', 'stop-color': 'var(--color-primary-400)', 'stop-opacity': '1' },
+      { offset: '50%', 'stop-color': 'var(--color-primary-500)', 'stop-opacity': '1' },
+      { offset: '100%', 'stop-color': 'var(--color-primary-600)', 'stop-opacity': '1' },
+    ],
+    '0%',
+    '0%',
+    '100%',
+    '100%'
+  );
 }
 
 export function addRingGradient(defs, id, color1, color2) {
-  return createLinearGradient(id, [
-    { offset: '0%', 'stop-color': color1, 'stop-opacity': '1' },
-    { offset: '100%', 'stop-color': color2, 'stop-opacity': '1' },
-  ], '0%', '0%', '100%', '100%');
+  return createLinearGradient(
+    id,
+    [
+      { offset: '0%', 'stop-color': color1, 'stop-opacity': '1' },
+      { offset: '100%', 'stop-color': color2, 'stop-opacity': '1' },
+    ],
+    '0%',
+    '0%',
+    '100%',
+    '100%'
+  );
 }
 
 export function addGoldGradient(defs, id = 'gold-gradient') {
-  return createLinearGradient(id, [
-    { offset: '0%', 'stop-color': '#f5d742', 'stop-opacity': '1' },
-    { offset: '50%', 'stop-color': '#d4af37', 'stop-opacity': '1' },
-    { offset: '100%', 'stop-color': '#c9a84c', 'stop-opacity': '1' },
-  ], '0%', '0%', '100%', '100%');
+  return createLinearGradient(
+    id,
+    [
+      { offset: '0%', 'stop-color': '#f5d742', 'stop-opacity': '1' },
+      { offset: '50%', 'stop-color': '#d4af37', 'stop-opacity': '1' },
+      { offset: '100%', 'stop-color': '#c9a84c', 'stop-opacity': '1' },
+    ],
+    '0%',
+    '0%',
+    '100%',
+    '100%'
+  );
 }
 
 export function addRoseGradient(defs, id = 'rose-gradient') {
-  return createLinearGradient(id, [
-    { offset: '0%', 'stop-color': '#f8c8cc', 'stop-opacity': '1' },
-    { offset: '50%', 'stop-color': '#e8b4b8', 'stop-opacity': '1' },
-    { offset: '100%', 'stop-color': '#d89aa0', 'stop-opacity': '1' },
-  ], '0%', '0%', '100%', '100%');
+  return createLinearGradient(
+    id,
+    [
+      { offset: '0%', 'stop-color': '#f8c8cc', 'stop-opacity': '1' },
+      { offset: '50%', 'stop-color': '#e8b4b8', 'stop-opacity': '1' },
+      { offset: '100%', 'stop-color': '#d89aa0', 'stop-opacity': '1' },
+    ],
+    '0%',
+    '0%',
+    '100%',
+    '100%'
+  );
 }
 
 export function addPathGradient(defs, id = 'path-gradient') {
-  return createLinearGradient(id, [
-    { offset: '0%', 'stop-color': 'var(--color-secondary-300)', 'stop-opacity': '0.5' },
-    { offset: '50%', 'stop-color': 'var(--color-primary-400)', 'stop-opacity': '0.8' },
-    { offset: '100%', 'stop-color': 'var(--color-primary-500)', 'stop-opacity': '1' },
-  ], '0%', '0%', '100%', '0%');
+  return createLinearGradient(
+    id,
+    [
+      { offset: '0%', 'stop-color': 'var(--color-secondary-300)', 'stop-opacity': '0.5' },
+      { offset: '50%', 'stop-color': 'var(--color-primary-400)', 'stop-opacity': '0.8' },
+      { offset: '100%', 'stop-color': 'var(--color-primary-500)', 'stop-opacity': '1' },
+    ],
+    '0%',
+    '0%',
+    '100%',
+    '0%'
+  );
 }
 
-export function addGlowFilter(defs, id = 'glow', stdDeviation = 4, color = 'var(--color-primary-500)') {
+export function addGlowFilter(
+  defs,
+  id = 'glow',
+  stdDeviation = 4,
+  color = 'var(--color-primary-500)'
+) {
   const filter = createSVG('filter', { id, x: '-50%', y: '-50%', width: '200%', height: '200%' });
   const feGaussianBlur = createSVG('feGaussianBlur', { stdDeviation, result: 'coloredBlur' });
   const feMerge = createSVG('feMerge');
@@ -91,9 +132,22 @@ export function addGlowFilter(defs, id = 'glow', stdDeviation = 4, color = 'var(
   return filter;
 }
 
-export function addDropShadowFilter(defs, id = 'drop-shadow', dx = 0, dy = 4, stdDeviation = 8, opacity = 0.15) {
+export function addDropShadowFilter(
+  defs,
+  id = 'drop-shadow',
+  dx = 0,
+  dy = 4,
+  stdDeviation = 8,
+  opacity = 0.15
+) {
   const filter = createSVG('filter', { id, x: '-20%', y: '-20%', width: '140%', height: '140%' });
-  const feDropShadow = createSVG('feDropShadow', { dx, dy, stdDeviation, 'flood-color': 'var(--color-secondary-900)', 'flood-opacity': opacity });
+  const feDropShadow = createSVG('feDropShadow', {
+    dx,
+    dy,
+    stdDeviation,
+    'flood-color': 'var(--color-secondary-900)',
+    'flood-opacity': opacity,
+  });
   filter.appendChild(feDropShadow);
   defs.appendChild(filter);
   return filter;
@@ -136,7 +190,7 @@ export function createDrawTimeline(pathElement, duration = 1, ease = 'power2.inO
         ease: 'power2.in',
       });
     },
-    setProgress: (progress) => {
+    setProgress: progress => {
       animatePathDraw(pathElement, progress, length);
     },
   };
@@ -214,19 +268,43 @@ export function createMilestoneMarker(cx, cy, index, data = {}) {
     date,
     animateIn: (delay = 0) => {
       const tl = gsap.timeline({ delay });
-      tl.to(innerDot, { opacity: 1, scale: 1, duration: 0.4, ease: 'back.out(1.7)', transformOrigin: 'center center' })
+      tl.to(innerDot, {
+        opacity: 1,
+        scale: 1,
+        duration: 0.4,
+        ease: 'back.out(1.7)',
+        transformOrigin: 'center center',
+      })
         .to(outerRing, { opacity: 1, duration: 0.3, ease: 'power2.out' }, '-=0.2')
         .to(label, { opacity: 1, y: -2, duration: 0.3, ease: 'power2.out' }, '-=0.1')
         .to(date, { opacity: 1, y: -2, duration: 0.3, ease: 'power2.out' }, '-=0.1')
-        .to(pulseRing, { opacity: 0.6, scale: 2, duration: 1.5, ease: 'power1.out', repeat: -1, transformOrigin: 'center center' }, '-=0.3');
+        .to(
+          pulseRing,
+          {
+            opacity: 0.6,
+            scale: 2,
+            duration: 1.5,
+            ease: 'power1.out',
+            repeat: -1,
+            transformOrigin: 'center center',
+          },
+          '-=0.3'
+        );
       return tl;
     },
     animateOut: () => {
-      return gsap.to([innerDot, outerRing, label, date, pulseRing], { opacity: 0, duration: 0.2, ease: 'power2.in' });
+      return gsap.to([innerDot, outerRing, label, date, pulseRing], {
+        opacity: 0,
+        duration: 0.2,
+        ease: 'power2.in',
+      });
     },
-    setActive: (active) => {
+    setActive: active => {
       gsap.to([innerDot, outerRing], { opacity: active ? 1 : 0.3, duration: 0.3 });
-      gsap.to(label, { fill: active ? 'var(--color-primary-500)' : 'var(--color-text-secondary)', duration: 0.3 });
+      gsap.to(label, {
+        fill: active ? 'var(--color-primary-500)' : 'var(--color-text-secondary)',
+        duration: 0.3,
+      });
     },
   };
 }
@@ -297,8 +375,15 @@ export function createSparkle(cx, cy, size = 8, color = 'var(--color-ring-gold)'
 export function animateSparkle(sparkleGroup, delay = 0) {
   const lines = sparkleGroup.querySelectorAll('line');
   const tl = gsap.timeline({ delay });
-  tl.fromTo(lines, { scale: 0, rotation: -45, opacity: 1, transformOrigin: 'center center' }, { scale: 1, rotation: 0, opacity: 1, duration: 0.4, ease: 'back.out(2)', stagger: 0.02 })
-    .to(lines, { scale: 0, rotation: 45, opacity: 0, duration: 0.5, ease: 'power2.in', stagger: 0.02 }, '+=0.3');
+  tl.fromTo(
+    lines,
+    { scale: 0, rotation: -45, opacity: 1, transformOrigin: 'center center' },
+    { scale: 1, rotation: 0, opacity: 1, duration: 0.4, ease: 'back.out(2)', stagger: 0.02 }
+  ).to(
+    lines,
+    { scale: 0, rotation: 45, opacity: 0, duration: 0.5, ease: 'power2.in', stagger: 0.02 },
+    '+=0.3'
+  );
   return tl;
 }
 

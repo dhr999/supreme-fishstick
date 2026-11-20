@@ -8,22 +8,53 @@ import {
   addPathGradient,
   addGoldGradient,
   addGlowFilter,
+  addDropShadowFilter,
   preparePathForDrawing,
   animatePathDraw,
   createMilestoneMarker,
   makeResponsive,
   applyChartTheme,
 } from './shared/svg-helpers.js';
-import { chartPaths, chartColors, chartSizes, chartDurations, chartEasings, chartViewBoxes } from './shared/theme.js';
+import {
+  createSVG,
+} from '../lib/utils.js';
+import {
+  chartPaths,
+  chartColors,
+  chartSizes,
+  chartDurations,
+  chartEasings,
+  chartViewBoxes,
+} from './shared/theme.js';
 
 /* -----------------------------------------------------------------------
    Default Milestones Data
    ----------------------------------------------------------------------- */
 export const defaultMilestones = [
-  { label: 'First Date', date: 'Spring 2022', position: 0.15, description: 'Coffee that lasted 4 hours' },
-  { label: 'First Trip', date: 'Summer 2022', position: 0.35, description: 'Weekend getaway to the coast' },
-  { label: 'Moving In', date: 'Winter 2023', position: 0.55, description: 'Keys to our first home together' },
-  { label: 'The Proposal', date: 'Spring 2024', position: 0.8, description: 'Under the stars, she said yes' },
+  {
+    label: 'First Date',
+    date: 'Spring 2022',
+    position: 0.15,
+    description: 'Coffee that lasted 4 hours',
+  },
+  {
+    label: 'First Trip',
+    date: 'Summer 2022',
+    position: 0.35,
+    description: 'Weekend getaway to the coast',
+  },
+  {
+    label: 'Moving In',
+    date: 'Winter 2023',
+    position: 0.55,
+    description: 'Keys to our first home together',
+  },
+  {
+    label: 'The Proposal',
+    date: 'Spring 2024',
+    position: 0.8,
+    description: 'Under the stars, she said yes',
+  },
   { label: 'The Wedding', date: 'Fall 2024', position: 1.0, description: 'Forever starts here' },
 ];
 
@@ -69,7 +100,11 @@ export class TimelinePathChart {
   }
 
   createSVG() {
-    const { svg, defs } = createChartContainer(this.options.width, this.options.height, 'timeline-chart');
+    const { svg, defs } = createChartContainer(
+      this.options.width,
+      this.options.height,
+      'timeline-chart'
+    );
 
     addPathGradient(defs, 'timeline-gradient');
     addGoldGradient(defs, 'milestone-gradient');
@@ -221,12 +256,16 @@ export class TimelinePathChart {
 
   reverse(duration = chartDurations.drawFast) {
     const tl = gsap.timeline();
-    tl.to([this.mainPath, this.glowPath, this.shadowPath], {
-      strokeDashoffset: this.pathLength,
-      duration,
-      ease: chartEasings.drawFast,
-    }, 0);
-    this.milestones.forEach((marker) => marker.animateOut());
+    tl.to(
+      [this.mainPath, this.glowPath, this.shadowPath],
+      {
+        strokeDashoffset: this.pathLength,
+        duration,
+        ease: chartEasings.drawFast,
+      },
+      0
+    );
+    this.milestones.forEach(marker => marker.animateOut());
     this.isPlaying = false;
     return tl;
   }
