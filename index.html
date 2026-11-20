@@ -1,6 +1,12 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="no-js">
 <head>
+  <script>
+    // Remove no-js, add is-loaded immediately to prevent flash of invisible content
+    // Runs before body parses - content visible from first paint with CSS transitions
+    document.documentElement.classList.remove('no-js');
+    document.documentElement.classList.add('is-loaded');
+  </script>
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
