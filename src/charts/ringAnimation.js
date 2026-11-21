@@ -58,6 +58,7 @@ export class RingAnimationChart {
     this.progress = 0;
     this.sparklesTriggered = false;
     this.sparkleTimeouts = [];
+    this.sparkleTimelines = [];
     this.idleTweens = [];
     this._drawCompletedNormally = false;
 
@@ -320,9 +321,14 @@ export class RingAnimationChart {
   triggerSparkles() {
     this.sparkles.forEach((sparkle, i) => {
       const timeoutId = setTimeout(() => {
-        animateSparkle(sparkle, 0);
         // Clean up the timeout from our tracking array
         this.sparkleTimeouts = this.sparkleTimeouts.filter(id => id !== timeoutId);
+        const tl = animateSparkle(sparkle, 0);
+        this.sparkleTimelines.push(tl);
+        // Clean up completed sparkle timeline
+        tl.eventCallback('onComplete', () => {
+          this.sparkleTimelines = this.sparkleTimelines.filter(t => t !== tl);
+        });
       }, i * 80);
       this.sparkleTimeouts.push(timeoutId);
     });
@@ -492,6 +498,9 @@ export class RingAnimationChart {
     // Clear all pending sparkle timeouts
     this.sparkleTimeouts.forEach(timeoutId => clearTimeout(timeoutId));
     this.sparkleTimeouts = [];
+    // Kill started sparkle timelines
+    this.sparkleTimelines.forEach(tl => tl.kill());
+    this.sparkleTimelines = [];
     this.svg?.remove();
     this.sparkles = [];
   }
