@@ -81,8 +81,11 @@ export class TimelinePathChart {
     this.glowPath = null;
     this.milestones = [];
     this.timeline = null;
+    this.reverseTimeline = null;
     this.isPlaying = false;
     this.progress = 0;
+    this._drawCompletedNormally = false;
+    this._prevActiveStates = [];
 
     this.init();
   }
@@ -207,21 +210,27 @@ export class TimelinePathChart {
     animatePathDraw(this.glowPath, clampedProgress, this.pathLength);
     animatePathDraw(this.shadowPath, clampedProgress, this.pathLength);
 
-    // Animate milestones as path draws
+    // Animate milestones as path draws - use clampedProgress for thresholds
     this.milestones.forEach((marker, index) => {
       const milestoneProgress = this.options.milestones[index]?.position || 0;
-      if (progress >= milestoneProgress && !marker.animated) {
+      const isReached = clampedProgress >= milestoneProgress;
+
+      // Forward: animate in when reaching milestone
+      if (isReached && !marker.animated) {
         marker.animated = true;
         marker.animateIn(index * this.options.staggerDelay);
-      } else if (progress < milestoneProgress && marker.animated) {
+      }
+      // Reverse: reset animated flag when leaving milestone so re-entry works
+      else if (!isReached && marker.animated) {
         marker.animated = false;
         marker.animateOut();
       }
-      // Highlight active milestone
-      if (progress >= milestoneProgress) {
-        marker.setActive(true);
-      } else {
-        marker.setActive(false);
+
+      // Highlight active milestone - only call setActive if state changed
+      const wasActive = this._prevActiveStates[index] ?? false;
+      if (isReached !== wasActive) {
+        marker.setActive(isReached);
+        this._prevActiveStates[index] = isReached;
       }
     });
   }
@@ -231,6 +240,12 @@ export class TimelinePathChart {
       onUpdate: () => {
         this.draw(tl.progress());
       },
+      onComplete: () => {
+        this._drawCompletedNormally = true;
+      },
+      onKill: () => {
+        this._drawCompletedNormally = false;
+      },
     });
 
     tl.to({}, { duration: this.options.drawDuration, ease: chartEasings.drawSlow });
@@ -239,7 +254,13 @@ export class TimelinePathChart {
   }
 
   play() {
-    if (this.isPlaying) return;
+    // Kill any existing draw or reverse timeline
+    this.timeline?.kill();
+    this.reverseTimeline?.kill();
+    this.reverseTimeline = null;
+    this._drawCompletedNormally = false;
+    this._prevActiveStates = [];
+
     this.isPlaying = true;
     this.timeline = this.createDrawTimeline();
     this.timeline.play();
@@ -256,7 +277,18 @@ export class TimelinePathChart {
   }
 
   reverse(duration = chartDurations.drawFast) {
-    const tl = gsap.timeline();
+    // Kill any existing draw timeline
+    this.timeline?.kill();
+    this.timeline = null;
+    this._drawCompletedNormally = false;
+    this._prevActiveStates = [];
+
+    const tl = gsap.timeline({
+      onComplete: () => {
+        this.progress = 0;
+        this.isPlaying = false;
+      },
+    });
     tl.to(
       [this.mainPath, this.glowPath, this.shadowPath],
       {
@@ -266,13 +298,18 @@ export class TimelinePathChart {
       },
       0
     );
-    this.milestones.forEach(marker => marker.animateOut());
+    this.milestones.forEach(marker => {
+      marker.animated = false;
+      marker.animateOut();
+    });
+    this.reverseTimeline = tl;
     this.isPlaying = false;
     return tl;
   }
 
   setProgress(progress) {
-    this.draw(progress);
+    const clampedProgress = this.clampProgress(progress);
+    this.draw(clampedProgress);
   }
 
   // Clamp progress to [0, 1] for external use
@@ -294,9 +331,13 @@ export class TimelinePathChart {
 
   destroy() {
     this.timeline?.kill();
+    this.timeline = null;
+    this.reverseTimeline?.kill();
+    this.reverseTimeline = null;
     this.milestones.forEach(marker => marker.cleanup?.());
     this.svg?.remove();
     this.milestones = [];
+    this._prevActiveStates = [];
   }
 }
 

@@ -30,8 +30,7 @@ invitation/
 ├── vitest.config.js
 ├── public/
 │   ├── favicon.svg
-│   ├── og-image.jpg
-│   └── fonts/
+│   └── og-image.jpg
 ├── src/
 │   ├── main.js                 # Entry point
 │   ├── style.css               # Main stylesheet (imports all)
@@ -53,10 +52,8 @@ invitation/
 │   │   ├── scroll.js           # ScrollTrigger setup
 │   │   ├── motion.js           # Reduced motion, matchMedia
 │   │   └── utils.js            # Helpers
-│   ├── test/
-│   │   └── setup.js            # Vitest browser API stubs
-│   └── sections/base/
-│       └── SectionBase.js      # Base class for sections
+│   └── test/
+│       └── setup.js            # Vitest browser API stubs
 ├── tests/
 │   └── invitation.spec.js      # Playwright E2E tests
 ├── dist/                       # Production build output
@@ -88,11 +85,19 @@ npm run test:e2e
 ## Test Commands
 
 - `npm test` - Runs unit tests with Vitest (jsdom environment)
-- `npm run test:e2e` - Runs end-to-end tests with Playwright across multiple configurations:
-  - Chromium desktop
-  - Chromium mobile (Pixel 5)
-  - Chromium with reduced motion preference
-  - Chromium with JavaScript disabled
+- `npm run test:e2e` - Runs end-to-end tests with Playwright
+
+**Playwright setup**: First install browser binaries:
+```bash
+npx playwright install chromium
+```
+Then run `npm run test:e2e` (which builds first, then starts preview server, then runs tests).
+
+**E2E scenarios** (run in single Chromium project with scenario-specific configs):
+- Desktop viewport
+- Mobile viewport (Pixel 5)
+- Reduced motion preference
+- JavaScript disabled
 
 ## Deployment to GitHub Pages
 
@@ -126,26 +131,28 @@ Add `data-milestones` attribute to the journey chart container:
 
 ## Accessibility
 
+### Implemented & Verified
 - **Reduced motion**: Respects `prefers-reduced-motion: reduce` — shows final states instantly, disables scroll animations and pinning, renders static SVG charts
 - **Semantic HTML**: Proper heading hierarchy (`h1`–`h2`), landmarks (`section`, `header`, `article`), and list semantics
 - **ARIA labels**: Chart containers have descriptive `aria-label` attributes; decorative elements use `aria-hidden="true"`
 - **Focus styles**: Visible focus outlines via `:focus-visible` on links, buttons, and interactive elements
 - **Touch targets**: Minimum 44×44px tap targets on touch devices
-- **Color contrast**: Designed with WCAG AA contrast ratios in mind (not formally audited)
 - **Keyboard navigation**: Native browser scrolling (Space, Page Up/Down, arrows) works without JavaScript
 - **No-JS fallback**: All content remains visible and readable with JavaScript disabled
 
-### Reduced Motion Behavior (Implemented & Browser-Tested)
+### Not Formally Audited
+- **Color contrast**: Designed with WCAG AA contrast ratios in mind (not formally audited)
+
+### Reduced Motion Behavior (Implemented)
 
 When `prefers-reduced-motion: reduce` is enabled:
-
 1. **All GSAP animations skipped** — entrance timelines don't run; elements appear in final state
-2. **ScrollTrigger scrub disabled** — `scrub: 0`, animations jump to completion
+2. **ScrollTrigger scrub disabled** — no scroll-scrubbed animations; charts render static
 3. **Pinning disabled** — no pinned sections or pin-spacer elements
 4. **Static chart rendering** — each chart has a `render*Static()` function that draws the complete SVG without animation
 5. **CSS transitions/animations zeroed** — design tokens set durations to `0ms`; global `*` rule forces instant transitions
 6. **Smooth scroll disabled** — `scroll-behavior: auto` on `html`
-7. **E2E verified** — Playwright test `chromium-reduced-motion` confirms:
+7. **E2E verified (when browser deps installed)** — Playwright test `reduced-motion` confirms:
    - Exactly one SVG per chart container (no duplicate animated + static)
    - Zero pin-spacer elements
    - Zero ScrollTrigger debug markers
@@ -155,8 +162,8 @@ When `prefers-reduced-motion: reduce` is enabled:
 
 - Only animates `transform` and `opacity` where possible
 - SVG paths use `stroke-dasharray` for efficient drawing
-- `ScrollTrigger.refresh()` called after font/image loads
-- Single bundle (no code splitting configured; `manualChunks: undefined`)
+- `ScrollTrigger.refresh()` called once after font/image loads
+- Single bundle (no code splitting configured)
 - No lazy loading implemented — all modules loaded upfront
 - Minimal dependencies: GSAP + Vite + test tooling only
 

@@ -7,7 +7,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createTimelinePathChart, renderTimelinePathStatic, defaultMilestones } from '../charts/timelinePath.js';
 import { createMatchMedia, prefersReducedMotion, easings, durations } from '../lib/motion.js';
-import { createPinnedScrubConfig, createPinnedStepsConfig } from '../lib/scroll.js';
+import { createPinnedScrubConfig } from '../lib/scroll.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -35,7 +35,6 @@ export class JourneySection {
 
     this.setupAnimations();
     this.setupScrollTriggers();
-    this.setupReducedMotion();
   }
 
   cacheElements() {
@@ -60,6 +59,11 @@ export class JourneySection {
       }
     }
 
+    if (prefersReducedMotion()) {
+      this.chart = renderTimelinePathStatic(this.elements.chartContainer, { width: 800, height: 200 });
+      return;
+    }
+
     this.chart = createTimelinePathChart(this.elements.chartContainer, {
       width: 800,
       height: 200,
@@ -67,10 +71,6 @@ export class JourneySection {
       autoPlay: false,
       drawDuration: durations.slowest,
     });
-
-    if (prefersReducedMotion()) {
-      renderTimelinePathStatic(this.elements.chartContainer, { width: 800, height: 200 });
-    }
   }
 
   setupAnimations() {
@@ -136,11 +136,9 @@ export class JourneySection {
           id: `journey-card-mobile-${index}`,
           onEnter: () => {
             gsap.to(card, { opacity: 1, y: 0, duration: durations.normal, ease: easings.entrance });
-            this.chart?.milestones[index]?.animateIn?.(0);
           },
           onLeaveBack: () => {
             gsap.to(card, { opacity: 0, y: 20, duration: durations.fast });
-            this.chart?.milestones[index]?.animateOut?.();
           },
         });
         this.scrollTriggers.push(cardTrigger);
@@ -157,9 +155,6 @@ export class JourneySection {
     }
   }
 
-  refresh() {
-    ScrollTrigger.refresh();
-  }
 
   kill() {
     this.scrollTriggers.forEach((st) => st.kill?.());

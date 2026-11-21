@@ -48,10 +48,13 @@ export class HeartBeatChart {
     this.heartPath = null;
     this.sparkles = [];
     this.sparkleTimeouts = [];
+    this.sparkleTimelines = [];
     this.timeline = null;
+    this.reverseTimeline = null;
     this.pulseTimeline = null;
     this.isPlaying = false;
     this.progress = 0;
+    this._drawCompletedNormally = false;
 
     this.init();
   }
@@ -202,7 +205,11 @@ export class HeartBeatChart {
         this.draw(tl.progress());
       },
       onComplete: () => {
+        this._drawCompletedNormally = true;
         this.startPulseLoop();
+      },
+      onKill: () => {
+        this._drawCompletedNormally = false;
       },
     });
 
@@ -265,7 +272,14 @@ export class HeartBeatChart {
   triggerSparkles() {
     this.sparkles.forEach((sparkle, i) => {
       const timeoutId = setTimeout(() => {
-        animateSparkle(sparkle, 0);
+        // Remove this timeout ID from tracking
+        this.sparkleTimeouts = this.sparkleTimeouts.filter(id => id !== timeoutId);
+        const tl = animateSparkle(sparkle, 0);
+        this.sparkleTimelines.push(tl);
+        // Clean up completed sparkle timeline
+        tl.eventCallback('onComplete', () => {
+          this.sparkleTimelines = this.sparkleTimelines.filter(t => t !== tl);
+        });
       }, i * 100);
       this.sparkleTimeouts.push(timeoutId);
     });
@@ -273,9 +287,13 @@ export class HeartBeatChart {
 
   // Main play method
   play() {
-    if (this.isPlaying) return;
-    this.isPlaying = true;
+    // Kill any existing draw or reverse timeline
+    this.timeline?.kill();
+    this.reverseTimeline?.kill();
+    this.reverseTimeline = null;
+    this._drawCompletedNormally = false;
 
+    this.isPlaying = true;
     this.timeline = this.createDrawTimeline();
     this.timeline.play();
   }
@@ -296,7 +314,17 @@ export class HeartBeatChart {
 
   // Reverse (undraw)
   reverse(duration = chartDurations.drawFast) {
-    const tl = gsap.timeline();
+    // Kill any existing draw timeline
+    this.timeline?.kill();
+    this.timeline = null;
+    this._drawCompletedNormally = false;
+
+    const tl = gsap.timeline({
+      onComplete: () => {
+        this.progress = 0;
+        this.isPlaying = false;
+      },
+    });
     tl.to(this.pathGroup, {
       scale: 1,
       transformOrigin: 'center center',
@@ -311,6 +339,8 @@ export class HeartBeatChart {
       0
     );
     this.pulseTimeline?.kill();
+    this.pulseTimeline = null;
+    this.reverseTimeline = tl;
     this.isPlaying = false;
     return tl;
   }
@@ -319,13 +349,27 @@ export class HeartBeatChart {
   setProgress(progress) {
     // Clamp progress to [0, 1]
     const clampedProgress = Math.max(0, Math.min(1, progress));
+    const wasAtEnd = this.progress >= 1;
+    const isAtEnd = clampedProgress >= 1;
+
     this.draw(clampedProgress);
-    if (clampedProgress >= 1 && !this.isPlaying) {
+
+    // Handle pulse state transitions
+    if (isAtEnd && !wasAtEnd) {
+      // Transition from incomplete to complete: start pulse
       this.startPulseLoop();
       this.isPlaying = true;
-    } else if (clampedProgress < 1) {
+    } else if (!isAtEnd && wasAtEnd) {
+      // Transition from complete to incomplete: stop pulse
+      this.pulseTimeline?.kill();
+      this.pulseTimeline = null;
+      this.isPlaying = false;
+    } else if (!isAtEnd) {
+      // Staying incomplete: ensure pulse is stopped
       this.pulseTimeline?.pause();
+      this.isPlaying = false;
     }
+    // If staying at end (isAtEnd && wasAtEnd), keep existing pulse
   }
 
   // Get GSAP timeline for ScrollTrigger integration
@@ -337,10 +381,16 @@ export class HeartBeatChart {
   destroy() {
     this.timeline?.kill();
     this.timeline = null;
+    this.reverseTimeline?.kill();
+    this.reverseTimeline = null;
     this.pulseTimeline?.kill();
     this.pulseTimeline = null;
+    // Clear pending timeouts
     this.sparkleTimeouts.forEach(timeoutId => clearTimeout(timeoutId));
     this.sparkleTimeouts = [];
+    // Kill started sparkle timelines
+    this.sparkleTimelines.forEach(tl => tl.kill());
+    this.sparkleTimelines = [];
     this.svg?.remove();
     this.sparkles = [];
   }

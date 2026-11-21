@@ -22,6 +22,8 @@ export class ForeverSection {
     this.mm = null;
     this.elements = {};
     this.sparkles = [];
+    this.sparkleTimeouts = [];
+    this.sparkleTimelines = [];
   }
 
   init() {
@@ -35,7 +37,6 @@ export class ForeverSection {
     this.createSparkles();
     this.setupAnimations();
     this.setupScrollTriggers();
-    this.setupReducedMotion();
   }
 
   cacheElements() {
@@ -172,22 +173,28 @@ export class ForeverSection {
 
   triggerSparkles() {
     this.sparkles.forEach(({ element }, i) => {
-      setTimeout(() => {
-        animateSparkle(element, 0);
+      const timeoutId = setTimeout(() => {
+        this.sparkleTimeouts = this.sparkleTimeouts.filter(id => id !== timeoutId);
+        const tl = animateSparkle(element, 0);
+        this.sparkleTimelines.push(tl);
+        tl.eventCallback('onComplete', () => {
+          this.sparkleTimelines = this.sparkleTimelines.filter(t => t !== tl);
+        });
       }, i * 60);
+      this.sparkleTimeouts.push(timeoutId);
     });
   }
 
-  setupReducedMotion() {
-  }
-
-  refresh() {
-    ScrollTrigger.refresh();
-  }
 
   kill() {
     this.scrollTriggers.forEach((st) => st.kill?.());
     this.mm?.kill();
+    // Clear pending sparkle timeouts
+    this.sparkleTimeouts.forEach(timeoutId => clearTimeout(timeoutId));
+    this.sparkleTimeouts = [];
+    // Kill started sparkle timelines
+    this.sparkleTimelines.forEach(tl => tl.kill());
+    this.sparkleTimelines = [];
   }
 }
 

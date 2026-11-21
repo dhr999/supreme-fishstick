@@ -4,7 +4,7 @@
 
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { mediaQueries, easings, durations } from './motion.js';
+import { easings, durations } from './motion.js';
 
 gsap.registerPlugin(ScrollTrigger);
 

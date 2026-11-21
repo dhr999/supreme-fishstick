@@ -1,5 +1,6 @@
 /* ==========================================================================
    Wedding Invitation - Playwright Smoke Tests
+   Four scenarios: Desktop, Mobile, Reduced Motion, JavaScript Disabled
    ========================================================================== */
 
 import { test, expect } from '@playwright/test';
@@ -10,8 +11,8 @@ import { test, expect } from '@playwright/test';
 
 const PAGE_URL = '/wedding-invitation/';
 
-// Collect console errors during test
-function collectPageErrors(page) {
+// Collect console errors during test - listeners attached before navigation
+function setupErrorCollection(page) {
   const errors = [];
   page.on('console', (msg) => {
     if (msg.type() === 'error') {
@@ -86,49 +87,47 @@ async function checkReducedMotionCharts(page) {
   await expect(stMarkers).toHaveCount(0);
 }
 
-// Check required gradient IDs exist in SVG defs
-async function checkGradientIds(page) {
-  const requiredGradients = [
+// Check required gradient IDs exist in SVG defs (animated IDs for normal, static IDs for reduced)
+async function checkGradientIds(page, isReducedMotion = false) {
+  const animatedGradients = [
     'heart-gradient',
-    'heart-gradient-static',
     'timeline-gradient',
-    'timeline-gradient-static',
     'milestone-gradient',
     'ring1-gradient',
-    'ring1-gradient-static',
     'ring2-gradient',
-    'ring2-gradient-static',
     'sparkle-gradient',
   ];
 
-  for (const gradientId of requiredGradients) {
+  const staticGradients = [
+    'heart-gradient-static',
+    'timeline-gradient-static',
+    'ring1-gradient-static',
+    'ring2-gradient-static',
+  ];
+
+  const gradientsToCheck = isReducedMotion ? staticGradients : animatedGradients;
+
+  for (const gradientId of gradientsToCheck) {
     const gradient = page.locator(`svg defs #${gradientId}, svg defs linearGradient[id="${gradientId}"]`);
     await expect(gradient).toHaveCount(1);
   }
 }
 
-// Check ring dash lengths are nonzero (stroke-dasharray set)
+// Check ring dash lengths are nonzero (animated rings only)
 async function checkRingDashLengths(page) {
-  // Check that ring paths have stroke-dasharray set (non-zero)
-  const ring1 = page.locator('.ring-1, .ring.ring-1');
-  const ring2 = page.locator('.ring-2, .ring.ring-2');
+  // Check that animated ring paths have stroke-dasharray set (non-zero)
+  // In reduced motion, rings are static so we skip this check
+  const ring1 = page.locator('.celebration__chart .ring-1, .celebration__chart .ring.ring-1');
+  const ring2 = page.locator('.celebration__chart .ring-2, .celebration__chart .ring.ring-2');
 
-  if (await ring1.count() > 0) {
-    const dashArray = await ring1.first().getAttribute('style');
-    expect(dashArray).toMatch(/stroke-dasharray:\s*[\d.]+/);
-    // Verify it's not zero
-    const dashValue = dashArray?.match(/stroke-dasharray:\s*([\d.]+)/);
-    if (dashValue) {
-      expect(parseFloat(dashValue[1])).toBeGreaterThan(0);
-    }
-  }
-
-  if (await ring2.count() > 0) {
-    const dashArray = await ring2.first().getAttribute('style');
-    expect(dashArray).toMatch(/stroke-dasharray:\s*[\d.]+/);
-    const dashValue = dashArray?.match(/stroke-dasharray:\s*([\d.]+)/);
-    if (dashValue) {
-      expect(parseFloat(dashValue[1])).toBeGreaterThan(0);
+  for (const ring of [ring1, ring2]) {
+    if (await ring.count() > 0) {
+      const style = await ring.first().getAttribute('style');
+      expect(style).toMatch(/stroke-dasharray:\s*[\d.]+/);
+      const dashValue = style?.match(/stroke-dasharray:\s*([\d.]+)/);
+      if (dashValue) {
+        expect(parseFloat(dashValue[1])).toBeGreaterThan(0);
+      }
     }
   }
 }
@@ -137,33 +136,81 @@ async function checkRingDashLengths(page) {
 async function checkSpaceScrolls(page) {
   const initialScrollY = await page.evaluate(() => window.scrollY);
   await page.keyboard.press('Space');
-  await page.waitForTimeout(100); // Allow scroll to happen
-  const afterScrollY = await page.evaluate(() => window.scrollY);
+  // Use web-first assertion instead of fixed timeout
+  await expect.poll(async () => {
+    return await page.evaluate(() => window.scrollY);
+  }, { timeout: 1000 }).toBeGreaterThan(initialScrollY);
+}
 
-  // Space should scroll down (or at least attempt to)
-  // Note: If already at bottom, it won't scroll further
-  const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
-  if (initialScrollY < maxScroll - 10) {
-    expect(afterScrollY).toBeGreaterThan(initialScrollY);
-  }
+// Wait for page to be fully ready
+async function waitForPageReady(page) {
+  await page.waitForLoadState('domcontentloaded');
+  // Wait for any async work to settle
+  await page.waitForFunction(() => document.readyState === 'complete');
 }
 
 /* -----------------------------------------------------------------------
-   Test Suite
+   Intro Envelope Helper
+   ----------------------------------------------------------------------- */
+// Opens the 3D envelope intro if present. Tolerates absence (reduced motion /
+// JS-disabled scenarios where the intro is skipped). Waits for the overlay to
+// be hidden/detached before resolving.
+async function openEnvelope(page) {
+  const intro = page.locator('.intro');
+  const openButton = page.locator('.intro__open');
+
+  // If intro isn't present at all, nothing to open (e.g. JS disabled)
+  if ((await intro.count()) === 0) return;
+
+  // Wait for the open button to be ready, then click it
+  if ((await openButton.count()) > 0) {
+    await openButton.first().waitFor({ state: 'visible', timeout: 5000 });
+    await openButton.first().click();
+  }
+
+  // Wait for overlay to be hidden / detached (with a timeout guard)
+  try {
+    await intro.first().waitFor({ state: 'hidden', timeout: 10000 });
+  } catch {
+    // Fallback: wait for detached
+    await intro.first().waitFor({ state: 'detached', timeout: 5000 });
+  }
+
+  // Give the page a moment to reveal content & play hero entrance
+  await page.waitForTimeout(500);
+}
+
+/* -----------------------------------------------------------------------
+   Common Test Setup - Error collection attached before navigation
    ----------------------------------------------------------------------- */
 
-test.describe('Wedding Invitation - Smoke Tests', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto(PAGE_URL, { waitUntil: 'networkidle' });
-  });
+test.beforeEach(async ({ page }) => {
+  const errors = setupErrorCollection(page);
+  // Store errors on page for test access
+  page.testErrors = errors;
+  await page.goto(PAGE_URL, { waitUntil: 'domcontentloaded' });
+  await waitForPageReady(page);
+});
 
-  test('Desktop viewport - loads without errors, no horizontal overflow, essential content visible', async ({ page }) => {
-    const errors = collectPageErrors(page);
-    await page.waitForLoadState('domcontentloaded');
-    await page.waitForTimeout(500); // Allow animations to settle
+/* -----------------------------------------------------------------------
+   Scenario 1: Desktop
+   ----------------------------------------------------------------------- */
+
+test.describe('Desktop viewport', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  test('loads without errors, no horizontal overflow, essential content visible', async ({ page }) => {
+    // Intro overlay visible on load
+    await expect(page.locator('.intro')).toBeVisible();
+
+    // Open the envelope intro
+    await openEnvelope(page);
+
+    // Intro gone after click
+    await expect(page.locator('.intro')).toBeHidden();
 
     // No uncaught page errors
-    expect(errors.filter(e => !e.includes('favicon') && !e.includes('preload'))).toHaveLength(0);
+    expect(page.testErrors.filter(e => !e.includes('favicon') && !e.includes('preload'))).toHaveLength(0);
 
     // No horizontal overflow
     await checkNoHorizontalOverflow(page);
@@ -177,23 +224,50 @@ test.describe('Wedding Invitation - Smoke Tests', () => {
     // RSVP visible
     await checkRSVPVisible(page);
 
-    // Gradient IDs exist
-    await checkGradientIds(page);
+    // Gradient IDs exist (animated versions)
+    await checkGradientIds(page, false);
 
-    // Ring dash lengths are nonzero
+    // Ring dash lengths are nonzero (animated rings)
     await checkRingDashLengths(page);
 
     // Space scrolls
     await checkSpaceScrolls(page);
   });
 
-  test('Mobile viewport - loads without errors, no horizontal overflow, essential content visible', async ({ page }) => {
-    const errors = collectPageErrors(page);
-    await page.waitForLoadState('domcontentloaded');
-    await page.waitForTimeout(500);
+  test('keyboard: Enter on the focused open button opens the envelope', async ({ page }) => {
+    // Intro overlay visible on load
+    await expect(page.locator('.intro')).toBeVisible();
+
+    // The open button is auto-focused on init; pressing Enter opens the envelope
+    await page.keyboard.press('Enter');
+
+    // Intro should be hidden after opening
+    await expect(page.locator('.intro')).toBeHidden({ timeout: 10000 });
+
+    // Essential content still visible
+    await checkEssentialHeadings(page);
+  });
+});
+
+/* -----------------------------------------------------------------------
+   Scenario 2: Mobile
+   ----------------------------------------------------------------------- */
+
+test.describe('Mobile viewport', () => {
+  test.use({ viewport: { width: 375, height: 667 }, isMobile: true });
+
+  test('loads without errors, no horizontal overflow, essential content visible', async ({ page }) => {
+    // Intro overlay visible on load
+    await expect(page.locator('.intro')).toBeVisible();
+
+    // Open the envelope intro
+    await openEnvelope(page);
+
+    // Intro gone after click
+    await expect(page.locator('.intro')).toBeHidden();
 
     // No uncaught page errors
-    expect(errors.filter(e => !e.includes('favicon') && !e.includes('preload'))).toHaveLength(0);
+    expect(page.testErrors.filter(e => !e.includes('favicon') && !e.includes('preload'))).toHaveLength(0);
 
     // No horizontal overflow
     await checkNoHorizontalOverflow(page);
@@ -207,23 +281,30 @@ test.describe('Wedding Invitation - Smoke Tests', () => {
     // RSVP visible
     await checkRSVPVisible(page);
 
-    // Gradient IDs exist
-    await checkGradientIds(page);
+    // Gradient IDs exist (animated versions)
+    await checkGradientIds(page, false);
 
-    // Ring dash lengths are nonzero
+    // Ring dash lengths are nonzero (animated rings)
     await checkRingDashLengths(page);
 
     // Space scrolls
     await checkSpaceScrolls(page);
   });
+});
 
-  test('Reduced motion - static charts only, no pin spacers, no animations', async ({ page }) => {
-    const errors = collectPageErrors(page);
-    await page.waitForLoadState('domcontentloaded');
-    await page.waitForTimeout(500);
+/* -----------------------------------------------------------------------
+   Scenario 3: Reduced Motion
+   ----------------------------------------------------------------------- */
+
+test.describe('Reduced motion', () => {
+  test.use({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+
+  test('static charts only, no pin spacers, no animations, intro skipped', async ({ page }) => {
+    // Intro should NOT be visible (skipped under reduced motion)
+    await expect(page.locator('.intro')).not.toBeVisible();
 
     // No uncaught page errors
-    expect(errors.filter(e => !e.includes('favicon') && !e.includes('preload'))).toHaveLength(0);
+    expect(page.testErrors.filter(e => !e.includes('favicon') && !e.includes('preload'))).toHaveLength(0);
 
     // No horizontal overflow
     await checkNoHorizontalOverflow(page);
@@ -241,44 +322,38 @@ test.describe('Wedding Invitation - Smoke Tests', () => {
     await checkReducedMotionCharts(page);
 
     // Gradient IDs exist (static versions)
-    await checkGradientIds(page);
-
-    // Ring dash lengths are nonzero
-    await checkRingDashLengths(page);
+    await checkGradientIds(page, true);
 
     // Space scrolls
     await checkSpaceScrolls(page);
   });
+});
 
-  test('JavaScript disabled - content still accessible, no horizontal overflow', async ({ page }) => {
-    const errors = collectPageErrors(page);
-    await page.waitForLoadState('domcontentloaded');
-    await page.waitForTimeout(500);
+/* -----------------------------------------------------------------------
+   Scenario 4: JavaScript Disabled
+   ----------------------------------------------------------------------- */
+
+test.describe('JavaScript disabled', () => {
+  test.use({ viewport: { width: 1280, height: 720 }, javaScriptEnabled: false });
+
+  test('content still accessible, no horizontal overflow, no intro overlay', async ({ page }) => {
+    // No intro overlay should be present/visible without JavaScript
+    await expect(page.locator('.intro')).not.toBeVisible();
 
     // No uncaught page errors (JS disabled so fewer errors expected)
-    expect(errors.filter(e => !e.includes('favicon') && !e.includes('preload'))).toHaveLength(0);
+    expect(page.testErrors.filter(e => !e.includes('favicon') && !e.includes('preload'))).toHaveLength(0);
 
     // No horizontal overflow
     await checkNoHorizontalOverflow(page);
 
     // Essential headings should still be in DOM (server-rendered)
-    await expect(page.locator('h1#hero-title')).toBeVisible();
-    await expect(page.locator('h2#journey-title')).toBeVisible();
-    await expect(page.locator('h2#celebration-title')).toBeVisible();
-    await expect(page.locator('h2#forever-title')).toBeVisible();
+    await checkEssentialHeadings(page);
 
     // Essential details should be visible (no JS animations to hide them)
-    await expect(page.locator('.hero__subtitle')).toBeVisible();
-    await expect(page.locator('.hero__date-text')).toBeVisible();
-    await expect(page.locator('.journey__subtitle')).toBeVisible();
-    await expect(page.locator('.journey__card').first()).toBeVisible();
-    await expect(page.locator('.celebration__subtitle')).toBeVisible();
-    await expect(page.locator('.celebration__detail').first()).toBeVisible();
-    await expect(page.locator('.forever__message')).toBeVisible();
-    await expect(page.locator('.forever__date')).toBeVisible();
+    await checkEssentialDetails(page);
 
     // RSVP link should be accessible
-    await expect(page.locator('.celebration__rsvp, .btn-primary')).toBeVisible();
+    await checkRSVPVisible(page);
 
     // Space scrolls (native browser behavior)
     await checkSpaceScrolls(page);

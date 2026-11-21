@@ -8,6 +8,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { initScroll } from './lib/scroll.js';
 import { initMotion } from './lib/motion.js';
+import { initIntroSection } from './sections/intro.js';
 import { initHeroSection } from './sections/hero.js';
 import { initJourneySection } from './sections/journey.js';
 import { initCelebrationSection } from './sections/celebration.js';
@@ -25,10 +26,32 @@ let scrollSystem = null;
    Initialize All Sections
    ----------------------------------------------------------------------- */
 function initSections() {
-  // Hero section
+  // Create hero section first (entrance is deferred until intro opens)
   const heroEl = document.querySelector('[data-section="hero"]');
   if (heroEl) {
     sections.hero = initHeroSection(heroEl);
+  }
+
+  // Intro section (3D envelope) - hands off to the page once opened.
+  const introEl = document.querySelector('.intro');
+  if (introEl) {
+    sections.intro = initIntroSection(introEl, {
+      onOpened: () => {
+        // Unlock body scroll (intro already does this, be safe)
+        document.documentElement.classList.remove('intro-locked');
+        document.body.classList.remove('intro-locked');
+        // Play hero entrance once the envelope has opened
+        if (sections.hero && typeof sections.hero.playEntrance === 'function') {
+          sections.hero.playEntrance();
+        }
+        console.log('[App] Intro opened - hero entrance queued');
+      },
+    });
+  } else {
+    // No intro element - hero entrance plays immediately
+    if (sections.hero && typeof sections.hero.playEntrance === 'function') {
+      sections.hero.playEntrance();
+    }
   }
 
   // Journey section
@@ -53,13 +76,10 @@ function initSections() {
 }
 
 /* -----------------------------------------------------------------------
-   Refresh All ScrollTriggers
+   Refresh All ScrollTriggers - single global refresh
    ----------------------------------------------------------------------- */
 function refreshAll() {
   ScrollTrigger.refresh();
-  Object.values(sections).forEach((section) => {
-    section?.refresh?.();
-  });
 }
 
 /* -----------------------------------------------------------------------
@@ -74,14 +94,9 @@ function handleResize() {
 }
 
 /* -----------------------------------------------------------------------
-   Handle Visibility Change (tab focus)
+   Visibility change handling is now managed by ScrollTrigger's
+   autoRefreshEvents config ('visibilitychange,DOMContentLoaded,load')
    ----------------------------------------------------------------------- */
-function handleVisibilityChange() {
-  if (!document.hidden) {
-    // Tab became visible, refresh to ensure correct positions
-    setTimeout(refreshAll, 100);
-  }
-}
 
 /* -----------------------------------------------------------------------
    Error Boundary
@@ -111,9 +126,8 @@ async function init() {
     // Initialize all sections
     initSections();
 
-    // Global event listeners
+    // Global event listeners - single debounced resize
     window.addEventListener('resize', handleResize);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     // Initial refresh after everything is set up
     setTimeout(refreshAll, 0);
@@ -130,12 +144,13 @@ async function init() {
    ----------------------------------------------------------------------- */
 function destroy() {
   window.removeEventListener('resize', handleResize);
-  document.removeEventListener('visibilitychange', handleVisibilityChange);
 
+  // Section-owned cleanup
   Object.values(sections).forEach((section) => {
     section?.kill?.();
   });
 
+  // Single global ScrollTrigger sweep
   scrollSystem?.kill?.();
   ScrollTrigger.getAll().forEach((st) => st.kill());
 

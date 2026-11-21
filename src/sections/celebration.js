@@ -7,7 +7,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createRingAnimationChart, renderRingAnimationStatic } from '../charts/ringAnimation.js';
 import { createMatchMedia, prefersReducedMotion, easings, durations } from '../lib/motion.js';
-import { createPinnedStepsConfig, createRevealConfig } from '../lib/scroll.js';
+import { createPinnedStepsConfig } from '../lib/scroll.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -196,9 +196,6 @@ export class CelebrationSection {
     );
   }
 
-  refresh() {
-    ScrollTrigger.refresh();
-  }
 
   kill() {
     this.scrollTriggers.forEach((st) => st.kill?.());

@@ -6,6 +6,7 @@ vi.mock('gsap', () => {
   const mockTimeline = () => {
     const tl = {
       _progress: 0,
+      _callbacks: {},
       fromTo: vi.fn().mockReturnThis(),
       to: vi.fn().mockReturnThis(),
       call: vi.fn().mockReturnThis(),
@@ -14,14 +15,23 @@ vi.mock('gsap', () => {
       resume: vi.fn(),
       play: vi.fn(),
       reverse: vi.fn(),
-      kill: vi.fn(),
+      kill: vi.fn(() => {
+        tl._callbacks.onKill?.();
+      }),
       progress: vi.fn((v) => {
         if (v !== undefined) {
           tl._progress = v
+          if (v >= 1) tl._callbacks.onComplete?.();
           return tl
         }
         return tl._progress
-      })
+      }),
+      eventCallback: vi.fn((type, cb) => {
+        if (cb) {
+          tl._callbacks[type] = cb;
+        }
+        return tl._callbacks[type];
+      }),
     }
     return tl
   }
@@ -282,6 +292,49 @@ describe('heartBeat chart', () => {
       // Can safely create new chart after destroy
       const newChart = createHeartBeatChart(container, { width: 300, height: 270, autoPlay: false })
       expect(newChart).toBeDefined()
+    })
+
+    it('destroy() kills started sparkle timelines and clears pending timeouts', () => {
+      vi.useFakeTimers()
+      try {
+        chart = createHeartBeatChart(container, { width: 300, height: 270, autoPlay: false })
+        // Trigger sparkles by setting progress in the sparkle window (0.3-0.35)
+        chart.setProgress(0.32)
+        // Advance timers to fire the timeouts
+        vi.advanceTimersByTime(600)
+        // At this point, sparkle timelines should have been created
+        const startedTimelineCount = chart.sparkleTimelines.length
+        expect(startedTimelineCount).toBeGreaterThan(0)
+
+        chart.destroy()
+
+        // All pending timeouts should be cleared
+        expect(chart.sparkleTimeouts).toEqual([])
+        // All started sparkle timelines should be killed
+        chart.sparkleTimelines.forEach(tl => {
+          expect(tl.kill).toHaveBeenCalled()
+        })
+        expect(chart.sparkleTimelines).toEqual([])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('sparkle timeout IDs are removed when callbacks fire', () => {
+      vi.useFakeTimers()
+      try {
+        chart = createHeartBeatChart(container, { width: 300, height: 270, autoPlay: false })
+        chart.setProgress(0.32)
+        const initialTimeoutCount = chart.sparkleTimeouts.length
+        expect(initialTimeoutCount).toBeGreaterThan(0)
+
+        // Fire the first timeout
+        vi.advanceTimersByTime(100)
+        // Timeout ID should be removed from tracking
+        expect(chart.sparkleTimeouts.length).toBeLessThan(initialTimeoutCount)
+      } finally {
+        vi.useRealTimers()
+      }
     })
   })
 
