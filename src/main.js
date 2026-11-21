@@ -8,6 +8,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { initScroll } from './lib/scroll.js';
 import { initMotion } from './lib/motion.js';
+import { initIntroSection } from './sections/intro.js';
 import { initHeroSection } from './sections/hero.js';
 import { initJourneySection } from './sections/journey.js';
 import { initCelebrationSection } from './sections/celebration.js';
@@ -25,10 +26,32 @@ let scrollSystem = null;
    Initialize All Sections
    ----------------------------------------------------------------------- */
 function initSections() {
-  // Hero section
+  // Create hero section first (entrance is deferred until intro opens)
   const heroEl = document.querySelector('[data-section="hero"]');
   if (heroEl) {
     sections.hero = initHeroSection(heroEl);
+  }
+
+  // Intro section (3D envelope) - hands off to the page once opened.
+  const introEl = document.querySelector('.intro');
+  if (introEl) {
+    sections.intro = initIntroSection(introEl, {
+      onOpened: () => {
+        // Unlock body scroll (intro already does this, be safe)
+        document.documentElement.classList.remove('intro-locked');
+        document.body.classList.remove('intro-locked');
+        // Play hero entrance once the envelope has opened
+        if (sections.hero && typeof sections.hero.playEntrance === 'function') {
+          sections.hero.playEntrance();
+        }
+        console.log('[App] Intro opened - hero entrance queued');
+      },
+    });
+  } else {
+    // No intro element - hero entrance plays immediately
+    if (sections.hero && typeof sections.hero.playEntrance === 'function') {
+      sections.hero.playEntrance();
+    }
   }
 
   // Journey section

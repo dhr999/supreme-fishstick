@@ -32,8 +32,15 @@ export class HeroSection {
     }
 
     this.createChart();
-    this.setupAnimations();
     this.setupScrollTrigger();
+  }
+
+  /* ------------------------------------------------------------------
+     Deferred entrance animation - played after the envelope intro
+     ------------------------------------------------------------------ */
+  playEntrance() {
+    if (prefersReducedMotion()) return;
+    this.setupAnimations();
   }
 
   cacheElements() {

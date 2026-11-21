@@ -150,6 +150,37 @@ async function waitForPageReady(page) {
 }
 
 /* -----------------------------------------------------------------------
+   Intro Envelope Helper
+   ----------------------------------------------------------------------- */
+// Opens the 3D envelope intro if present. Tolerates absence (reduced motion /
+// JS-disabled scenarios where the intro is skipped). Waits for the overlay to
+// be hidden/detached before resolving.
+async function openEnvelope(page) {
+  const intro = page.locator('.intro');
+  const openButton = page.locator('.intro__open');
+
+  // If intro isn't present at all, nothing to open (e.g. JS disabled)
+  if ((await intro.count()) === 0) return;
+
+  // Wait for the open button to be ready, then click it
+  if ((await openButton.count()) > 0) {
+    await openButton.first().waitFor({ state: 'visible', timeout: 5000 });
+    await openButton.first().click();
+  }
+
+  // Wait for overlay to be hidden / detached (with a timeout guard)
+  try {
+    await intro.first().waitFor({ state: 'hidden', timeout: 10000 });
+  } catch {
+    // Fallback: wait for detached
+    await intro.first().waitFor({ state: 'detached', timeout: 5000 });
+  }
+
+  // Give the page a moment to reveal content & play hero entrance
+  await page.waitForTimeout(500);
+}
+
+/* -----------------------------------------------------------------------
    Common Test Setup - Error collection attached before navigation
    ----------------------------------------------------------------------- */
 
@@ -169,6 +200,15 @@ test.describe('Desktop viewport', () => {
   test.use({ viewport: { width: 1280, height: 720 } });
 
   test('loads without errors, no horizontal overflow, essential content visible', async ({ page }) => {
+    // Intro overlay visible on load
+    await expect(page.locator('.intro')).toBeVisible();
+
+    // Open the envelope intro
+    await openEnvelope(page);
+
+    // Intro gone after click
+    await expect(page.locator('.intro')).toBeHidden();
+
     // No uncaught page errors
     expect(page.testErrors.filter(e => !e.includes('favicon') && !e.includes('preload'))).toHaveLength(0);
 
@@ -193,6 +233,22 @@ test.describe('Desktop viewport', () => {
     // Space scrolls
     await checkSpaceScrolls(page);
   });
+
+  test('keyboard: Enter on the focused open button opens the envelope', async ({ page }) => {
+    // Intro overlay visible on load
+    await expect(page.locator('.intro')).toBeVisible();
+
+    // Focus the body, then Tab to the open button and press Enter
+    await page.focus('body');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+
+    // Intro should be hidden after opening
+    await expect(page.locator('.intro')).toBeHidden({ timeout: 10000 });
+
+    // Essential content still visible
+    await checkEssentialHeadings(page);
+  });
 });
 
 /* -----------------------------------------------------------------------
@@ -203,6 +259,15 @@ test.describe('Mobile viewport', () => {
   test.use({ viewport: { width: 375, height: 667 }, isMobile: true });
 
   test('loads without errors, no horizontal overflow, essential content visible', async ({ page }) => {
+    // Intro overlay visible on load
+    await expect(page.locator('.intro')).toBeVisible();
+
+    // Open the envelope intro
+    await openEnvelope(page);
+
+    // Intro gone after click
+    await expect(page.locator('.intro')).toBeHidden();
+
     // No uncaught page errors
     expect(page.testErrors.filter(e => !e.includes('favicon') && !e.includes('preload'))).toHaveLength(0);
 
@@ -236,7 +301,10 @@ test.describe('Mobile viewport', () => {
 test.describe('Reduced motion', () => {
   test.use({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
 
-  test('static charts only, no pin spacers, no animations', async ({ page }) => {
+  test('static charts only, no pin spacers, no animations, intro skipped', async ({ page }) => {
+    // Intro should NOT be visible (skipped under reduced motion)
+    await expect(page.locator('.intro')).not.toBeVisible();
+
     // No uncaught page errors
     expect(page.testErrors.filter(e => !e.includes('favicon') && !e.includes('preload'))).toHaveLength(0);
 
@@ -270,7 +338,10 @@ test.describe('Reduced motion', () => {
 test.describe('JavaScript disabled', () => {
   test.use({ viewport: { width: 1280, height: 720 }, javaScriptEnabled: false });
 
-  test('content still accessible, no horizontal overflow', async ({ page }) => {
+  test('content still accessible, no horizontal overflow, no intro overlay', async ({ page }) => {
+    // No intro overlay should be present/visible without JavaScript
+    await expect(page.locator('.intro')).not.toBeVisible();
+
     // No uncaught page errors (JS disabled so fewer errors expected)
     expect(page.testErrors.filter(e => !e.includes('favicon') && !e.includes('preload'))).toHaveLength(0);
 

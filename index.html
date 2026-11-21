@@ -22,6 +22,13 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Great+Vibes&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet" />
 </head>
 <body>
+  <!-- Intro: 3D Envelope Overlay (hidden by default, revealed by JS) -->
+  <div class="intro" id="intro" aria-modal="true" aria-label="Open your invitation">
+    <div class="intro__canvas"></div>
+    <button type="button" class="intro__open" aria-label="Open the invitation">Open the invitation</button>
+    <p class="intro__hint">Tap to open</p>
+  </div>
+
   <!-- Section 1: Hero -->
   <section data-section="hero" class="hero" aria-labelledby="hero-title">
     <div class="hero__particles" aria-hidden="true">
