@@ -23,7 +23,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run preview -- --host',
+    command: 'npm run build && npm run preview -- --host',
     url: 'http://localhost:4173/wedding-invitation/',
     reuseExistingServer: !process.env.CI,
     timeout: 180000,

@@ -11,8 +11,8 @@ import { test, expect } from '@playwright/test';
 
 const PAGE_URL = '/wedding-invitation/';
 
-// Collect console errors during test
-function collectPageErrors(page) {
+// Collect console errors during test - listeners attached before navigation
+function setupErrorCollection(page) {
   const errors = [];
   page.on('console', (msg) => {
     if (msg.type() === 'error') {
@@ -87,9 +87,9 @@ async function checkReducedMotionCharts(page) {
   await expect(stMarkers).toHaveCount(0);
 }
 
-// Check required gradient IDs exist in SVG defs (JS-enabled scenarios only)
-async function checkGradientIds(page) {
-  const requiredGradients = [
+// Check required gradient IDs exist in SVG defs (animated IDs for normal, static IDs for reduced)
+async function checkGradientIds(page, isReducedMotion = false) {
+  const animatedGradients = [
     'heart-gradient',
     'timeline-gradient',
     'milestone-gradient',
@@ -98,33 +98,36 @@ async function checkGradientIds(page) {
     'sparkle-gradient',
   ];
 
-  for (const gradientId of requiredGradients) {
+  const staticGradients = [
+    'heart-gradient-static',
+    'timeline-gradient-static',
+    'ring1-gradient-static',
+    'ring2-gradient-static',
+  ];
+
+  const gradientsToCheck = isReducedMotion ? staticGradients : animatedGradients;
+
+  for (const gradientId of gradientsToCheck) {
     const gradient = page.locator(`svg defs #${gradientId}, svg defs linearGradient[id="${gradientId}"]`);
     await expect(gradient).toHaveCount(1);
   }
 }
 
-// Check ring dash lengths are nonzero (animated rings only, JS-enabled)
+// Check ring dash lengths are nonzero (animated rings only)
 async function checkRingDashLengths(page) {
-  // Check that ring paths have stroke-dasharray set (non-zero)
-  const ring1 = page.locator('.ring-1, .ring.ring-1');
-  const ring2 = page.locator('.ring-2, .ring.ring-2');
+  // Check that animated ring paths have stroke-dasharray set (non-zero)
+  // In reduced motion, rings are static so we skip this check
+  const ring1 = page.locator('.celebration__chart .ring-1, .celebration__chart .ring.ring-1');
+  const ring2 = page.locator('.celebration__chart .ring-2, .celebration__chart .ring.ring-2');
 
-  if (await ring1.count() > 0) {
-    const dashArray = await ring1.first().getAttribute('style');
-    expect(dashArray).toMatch(/stroke-dasharray:\s*[\d.]+/);
-    const dashValue = dashArray?.match(/stroke-dasharray:\s*([\d.]+)/);
-    if (dashValue) {
-      expect(parseFloat(dashValue[1])).toBeGreaterThan(0);
-    }
-  }
-
-  if (await ring2.count() > 0) {
-    const dashArray = await ring2.first().getAttribute('style');
-    expect(dashArray).toMatch(/stroke-dasharray:\s*[\d.]+/);
-    const dashValue = dashArray?.match(/stroke-dasharray:\s*([\d.]+)/);
-    if (dashValue) {
-      expect(parseFloat(dashValue[1])).toBeGreaterThan(0);
+  for (const ring of [ring1, ring2]) {
+    if (await ring.count() > 0) {
+      const style = await ring.first().getAttribute('style');
+      expect(style).toMatch(/stroke-dasharray:\s*[\d.]+/);
+      const dashValue = style?.match(/stroke-dasharray:\s*([\d.]+)/);
+      if (dashValue) {
+        expect(parseFloat(dashValue[1])).toBeGreaterThan(0);
+      }
     }
   }
 }
@@ -133,22 +136,29 @@ async function checkRingDashLengths(page) {
 async function checkSpaceScrolls(page) {
   const initialScrollY = await page.evaluate(() => window.scrollY);
   await page.keyboard.press('Space');
-  await page.waitForTimeout(100); // Allow scroll to happen
-  const afterScrollY = await page.evaluate(() => window.scrollY);
+  // Use web-first assertion instead of fixed timeout
+  await expect.poll(async () => {
+    return await page.evaluate(() => window.scrollY);
+  }, { timeout: 1000 }).toBeGreaterThan(initialScrollY);
+}
 
-  // Space should scroll down (or at least attempt to)
-  const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
-  if (initialScrollY < maxScroll - 10) {
-    expect(afterScrollY).toBeGreaterThan(initialScrollY);
-  }
+// Wait for page to be fully ready
+async function waitForPageReady(page) {
+  await page.waitForLoadState('domcontentloaded');
+  // Wait for any async work to settle
+  await page.waitForFunction(() => document.readyState === 'complete');
 }
 
 /* -----------------------------------------------------------------------
-   Common Test Setup
+   Common Test Setup - Error collection attached before navigation
    ----------------------------------------------------------------------- */
 
 test.beforeEach(async ({ page }) => {
+  const errors = setupErrorCollection(page);
+  // Store errors on page for test access
+  page.testErrors = errors;
   await page.goto(PAGE_URL, { waitUntil: 'domcontentloaded' });
+  await waitForPageReady(page);
 });
 
 /* -----------------------------------------------------------------------
@@ -159,11 +169,8 @@ test.describe('Desktop viewport', () => {
   test.use({ viewport: { width: 1280, height: 720 } });
 
   test('loads without errors, no horizontal overflow, essential content visible', async ({ page }) => {
-    const errors = collectPageErrors(page);
-    await page.waitForTimeout(500); // Allow animations to settle
-
     // No uncaught page errors
-    expect(errors.filter(e => !e.includes('favicon') && !e.includes('preload'))).toHaveLength(0);
+    expect(page.testErrors.filter(e => !e.includes('favicon') && !e.includes('preload'))).toHaveLength(0);
 
     // No horizontal overflow
     await checkNoHorizontalOverflow(page);
@@ -177,10 +184,10 @@ test.describe('Desktop viewport', () => {
     // RSVP visible
     await checkRSVPVisible(page);
 
-    // Gradient IDs exist
-    await checkGradientIds(page);
+    // Gradient IDs exist (animated versions)
+    await checkGradientIds(page, false);
 
-    // Ring dash lengths are nonzero
+    // Ring dash lengths are nonzero (animated rings)
     await checkRingDashLengths(page);
 
     // Space scrolls
@@ -196,11 +203,8 @@ test.describe('Mobile viewport', () => {
   test.use({ viewport: { width: 375, height: 667 }, isMobile: true });
 
   test('loads without errors, no horizontal overflow, essential content visible', async ({ page }) => {
-    const errors = collectPageErrors(page);
-    await page.waitForTimeout(500);
-
     // No uncaught page errors
-    expect(errors.filter(e => !e.includes('favicon') && !e.includes('preload'))).toHaveLength(0);
+    expect(page.testErrors.filter(e => !e.includes('favicon') && !e.includes('preload'))).toHaveLength(0);
 
     // No horizontal overflow
     await checkNoHorizontalOverflow(page);
@@ -214,10 +218,10 @@ test.describe('Mobile viewport', () => {
     // RSVP visible
     await checkRSVPVisible(page);
 
-    // Gradient IDs exist
-    await checkGradientIds(page);
+    // Gradient IDs exist (animated versions)
+    await checkGradientIds(page, false);
 
-    // Ring dash lengths are nonzero
+    // Ring dash lengths are nonzero (animated rings)
     await checkRingDashLengths(page);
 
     // Space scrolls
@@ -233,11 +237,8 @@ test.describe('Reduced motion', () => {
   test.use({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
 
   test('static charts only, no pin spacers, no animations', async ({ page }) => {
-    const errors = collectPageErrors(page);
-    await page.waitForTimeout(500);
-
     // No uncaught page errors
-    expect(errors.filter(e => !e.includes('favicon') && !e.includes('preload'))).toHaveLength(0);
+    expect(page.testErrors.filter(e => !e.includes('favicon') && !e.includes('preload'))).toHaveLength(0);
 
     // No horizontal overflow
     await checkNoHorizontalOverflow(page);
@@ -254,6 +255,9 @@ test.describe('Reduced motion', () => {
     // Reduced motion specific checks
     await checkReducedMotionCharts(page);
 
+    // Gradient IDs exist (static versions)
+    await checkGradientIds(page, true);
+
     // Space scrolls
     await checkSpaceScrolls(page);
   });
@@ -267,11 +271,8 @@ test.describe('JavaScript disabled', () => {
   test.use({ viewport: { width: 1280, height: 720 }, javaScriptEnabled: false });
 
   test('content still accessible, no horizontal overflow', async ({ page }) => {
-    const errors = collectPageErrors(page);
-    await page.waitForTimeout(500);
-
     // No uncaught page errors (JS disabled so fewer errors expected)
-    expect(errors.filter(e => !e.includes('favicon') && !e.includes('preload'))).toHaveLength(0);
+    expect(page.testErrors.filter(e => !e.includes('favicon') && !e.includes('preload'))).toHaveLength(0);
 
     // No horizontal overflow
     await checkNoHorizontalOverflow(page);
