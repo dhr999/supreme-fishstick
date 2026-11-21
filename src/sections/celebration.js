@@ -196,9 +196,6 @@ export class CelebrationSection {
     );
   }
 
-  refresh() {
-    ScrollTrigger.refresh();
-  }
 
   kill() {
     this.scrollTriggers.forEach((st) => st.kill?.());

@@ -178,9 +178,6 @@ export class ForeverSection {
   }
 
 
-  refresh() {
-    ScrollTrigger.refresh();
-  }
 
   kill() {
     this.scrollTriggers.forEach((st) => st.kill?.());

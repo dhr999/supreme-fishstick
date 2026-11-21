@@ -120,9 +120,6 @@ export class HeroSection {
   }
 
 
-  refresh() {
-    ScrollTrigger.refresh();
-  }
 
   kill() {
     this.scrollTrigger?.kill();

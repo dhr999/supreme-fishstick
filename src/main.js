@@ -53,13 +53,10 @@ function initSections() {
 }
 
 /* -----------------------------------------------------------------------
-   Refresh All ScrollTriggers
+   Refresh All ScrollTriggers - single global refresh
    ----------------------------------------------------------------------- */
 function refreshAll() {
   ScrollTrigger.refresh();
-  Object.values(sections).forEach((section) => {
-    section?.refresh?.();
-  });
 }
 
 /* -----------------------------------------------------------------------
@@ -74,14 +71,9 @@ function handleResize() {
 }
 
 /* -----------------------------------------------------------------------
-   Handle Visibility Change (tab focus)
+   Visibility change handling is now managed by ScrollTrigger's
+   autoRefreshEvents config ('visibilitychange,DOMContentLoaded,load')
    ----------------------------------------------------------------------- */
-function handleVisibilityChange() {
-  if (!document.hidden) {
-    // Tab became visible, refresh to ensure correct positions
-    setTimeout(refreshAll, 100);
-  }
-}
 
 /* -----------------------------------------------------------------------
    Error Boundary
@@ -111,9 +103,8 @@ async function init() {
     // Initialize all sections
     initSections();
 
-    // Global event listeners
+    // Global event listeners - single debounced resize
     window.addEventListener('resize', handleResize);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     // Initial refresh after everything is set up
     setTimeout(refreshAll, 0);
@@ -130,12 +121,13 @@ async function init() {
    ----------------------------------------------------------------------- */
 function destroy() {
   window.removeEventListener('resize', handleResize);
-  document.removeEventListener('visibilitychange', handleVisibilityChange);
 
+  // Section-owned cleanup
   Object.values(sections).forEach((section) => {
     section?.kill?.();
   });
 
+  // Single global ScrollTrigger sweep
   scrollSystem?.kill?.();
   ScrollTrigger.getAll().forEach((st) => st.kill());
 
