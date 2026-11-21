@@ -169,11 +169,6 @@ export class IntroSection {
     this.cacheElements();
     this.isReducedMotion = prefersReducedMotion();
 
-    // Accessibility: focus the open button
-    if (this.openButton) {
-      this.openButton.focus();
-    }
-
     if (this.isReducedMotion || !this.webglAvailable) {
       this.skipIntro();
       return;
@@ -207,6 +202,11 @@ export class IntroSection {
         this.open();
       }
     });
+
+    // Accessibility: focus the open button now that the overlay is revealed
+    if (this.openButton) {
+      this.openButton.focus();
+    }
   }
 
   cacheElements() {
@@ -594,7 +594,7 @@ export class IntroSection {
     // Move focus to hero h1
     const heroTitle = document.getElementById('hero-title');
     if (heroTitle) {
-      if (!heroTitle.tabIndex) heroTitle.tabIndex = -1;
+      heroTitle.setAttribute('tabindex', '-1');
       heroTitle.focus();
     }
 

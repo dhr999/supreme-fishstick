@@ -264,4 +264,44 @@ describe('IntroSection (3D envelope)', () => {
       expect(() => section.kill()).not.toThrow();
     });
   });
+
+  describe('focus management', () => {
+    it('focuses the open button after init when overlay is active', () => {
+      container = buildIntroContainer();
+
+      const section = initIntroSection(container, { onOpened: vi.fn() });
+
+      expect(container.classList.contains('intro--active')).toBe(true);
+      expect(document.activeElement).toBe(container.querySelector('.intro__open'));
+    });
+
+    it('does not focus the open button in reduced motion (overlay hidden)', () => {
+      window.matchMedia = reducedMotionMatchMedia();
+
+      container = buildIntroContainer();
+
+      const section = initIntroSection(container, { onOpened: vi.fn() });
+
+      expect(container.style.display).toBe('none');
+      expect(document.activeElement).not.toBe(container.querySelector('.intro__open'));
+    });
+
+    it('sets tabindex=-1 on hero title and focuses it after finish()', () => {
+      // Add a hero title to the document
+      const heroTitle = document.createElement('h1');
+      heroTitle.id = 'hero-title';
+      document.body.appendChild(heroTitle);
+
+      container = buildIntroContainer();
+      const section = initIntroSection(container, { onOpened: vi.fn() });
+
+      // Open the envelope and run finish() via the timeline onComplete
+      section.open();
+      const onComplete = section.timeline.eventCallback('onComplete');
+      onComplete();
+
+      expect(heroTitle.getAttribute('tabindex')).toBe('-1');
+      expect(document.activeElement.id).toBe('hero-title');
+    });
+  });
 });

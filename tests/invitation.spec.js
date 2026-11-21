@@ -238,9 +238,7 @@ test.describe('Desktop viewport', () => {
     // Intro overlay visible on load
     await expect(page.locator('.intro')).toBeVisible();
 
-    // Focus the body, then Tab to the open button and press Enter
-    await page.focus('body');
-    await page.keyboard.press('Tab');
+    // The open button is auto-focused on init; pressing Enter opens the envelope
     await page.keyboard.press('Enter');
 
     // Intro should be hidden after opening
