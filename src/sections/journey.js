@@ -136,11 +136,9 @@ export class JourneySection {
           id: `journey-card-mobile-${index}`,
           onEnter: () => {
             gsap.to(card, { opacity: 1, y: 0, duration: durations.normal, ease: easings.entrance });
-            this.chart?.milestones[index]?.animateIn?.(0);
           },
           onLeaveBack: () => {
             gsap.to(card, { opacity: 0, y: 20, duration: durations.fast });
-            this.chart?.milestones[index]?.animateOut?.();
           },
         });
         this.scrollTriggers.push(cardTrigger);

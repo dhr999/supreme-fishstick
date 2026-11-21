@@ -335,8 +335,10 @@ export function createMilestoneMarker(cx, cy, index, data = {}) {
       return tween;
     },
     setActive: active => {
-      killEntranceAndActive();
       // Only animate label color, not opacity. Visibility is controlled by animateIn/animateOut.
+      // Kill only previous color tweens, not entrance/exit animations.
+      activeTweens.forEach(tween => tween?.kill());
+      activeTweens = [];
       const tween = gsap.to(label, {
         fill: active ? 'var(--color-primary-500)' : 'var(--color-text-secondary)',
         duration: 0.3,
