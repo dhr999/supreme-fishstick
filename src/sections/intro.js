@@ -183,6 +183,10 @@ export class IntroSection {
     document.documentElement.classList.add('js');
     this.container.classList.add('intro--active');
 
+    // Lock body scroll while the intro sits idle on screen
+    document.documentElement.classList.add('intro-locked');
+    document.body.classList.add('intro-locked');
+
     try {
       this.setupThree();
       this.buildScene();
@@ -376,7 +380,10 @@ export class IntroSection {
     this.envelopeGroup.add(this.flapGroup);
 
     const flapGeo = new THREE.PlaneGeometry(ENVELOPE_W * 0.96, FLAP_H);
-    const flap = new THREE.Mesh(flapGeo, paperMaterial);
+    // DoubleSide so the flap stays visible when swung past 90° (toward -PI)
+    const flapMaterial = paperMaterial.clone();
+    flapMaterial.side = THREE.DoubleSide;
+    const flap = new THREE.Mesh(flapGeo, flapMaterial);
     flap.position.y = -FLAP_H / 2;
     flap.castShadow = true;
     flap.receiveShadow = true;
@@ -437,6 +444,7 @@ export class IntroSection {
     this._resources = [
       paperTexture,
       paperMaterial,
+      flapMaterial,
       seamMat,
       sealMat,
       bumpTex,
@@ -482,6 +490,13 @@ export class IntroSection {
   open() {
     if (this.opened || !this.renderer) return;
     this.opened = true;
+
+    // Reparent seal halves out of the flap group so they fall straight down
+    // instead of swinging with the flap when it opens.
+    if (this.sealHalfL && this.sealHalfR) {
+      this.envelopeGroup.attach(this.sealHalfL);
+      this.envelopeGroup.attach(this.sealHalfR);
+    }
 
     // Lock body scroll
     document.documentElement.classList.add('intro-locked');
@@ -673,6 +688,9 @@ export class IntroSection {
      ------------------------------------------------------------------ */
   kill() {
     this.dispose();
+    // Ensure scroll lock is released if the intro is still active
+    document.documentElement.classList.remove('intro-locked');
+    document.body.classList.remove('intro-locked');
     if (this.container) {
       this.container.remove();
     }

@@ -46,6 +46,9 @@
   cursor: pointer;
   z-index: 10;
   -webkit-tap-highlight-color: transparent;
+  /* Visually hide the text label; aria-label conveys the accessible name */
+  font-size: 0;
+  color: transparent;
 }
 
 .intro__open:focus-visible {
