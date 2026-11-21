@@ -14,22 +14,6 @@ export const prefersReducedMotion = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* -----------------------------------------------------------------------
-   Breakpoint Media Queries (matching tokens.css)
-   ----------------------------------------------------------------------- */
-export const mediaQueries = {
-  mobile: '(max-width: 767px)',
-  tablet: '(min-width: 768px) and (max-width: 1023px)',
-  desktop: '(min-width: 1024px)',
-  wide: '(min-width: 1280px)',
-  reducedMotion: '(prefers-reduced-motion: reduce)',
-  noReducedMotion: '(not (prefers-reduced-motion: reduce))',
-  hover: '(hover: hover)',
-  noHover: '(hover: none)',
-  dark: '(prefers-color-scheme: dark)',
-  light: '(prefers-color-scheme: light)',
-};
-
-/* -----------------------------------------------------------------------
    GSAP MatchMedia Helper
    Creates responsive GSAP contexts that auto-cleanup on breakpoint change
    ----------------------------------------------------------------------- */
@@ -81,48 +65,20 @@ export const durations = {
 };
 
 /* -----------------------------------------------------------------------
-   Reduced Motion GSAP Config (internal use only)
-   ----------------------------------------------------------------------- */
-function setupReducedMotion() {
-  const mm = createMatchMedia();
-
-  mm.add('(prefers-reduced-motion: reduce)', () => {
-    ScrollTrigger.getAll().forEach((st) => {
-      if (st.vars.scrub !== false && st.vars.scrub !== 0) {
-        st.vars.scrub = 0;
-        st.animation?.progress(1);
-      }
-    });
-
-    ScrollTrigger.getAll().forEach((st) => {
-      if (st.vars.pin) {
-        st.vars.pin = false;
-      }
-    });
-
-    gsap.defaults({
-      duration: 0,
-      ease: 'none',
-    });
-  });
-
-  return mm;
-}
-
-/* -----------------------------------------------------------------------
    Initialize All Motion Systems
    ----------------------------------------------------------------------- */
 export async function initMotion() {
   await waitForFonts();
   await waitForImages();
 
+  // Single refresh after fonts and images are loaded
   ScrollTrigger.refresh();
 
   return null;
 }
 
 /* -----------------------------------------------------------------------
-   Font Load Helper - Call ScrollTrigger.refresh() after fonts load
+   Font Load Helper - Wait for fonts to load (no refresh here)
    ----------------------------------------------------------------------- */
 async function waitForFonts() {
   if (!document.fonts) return;
@@ -130,10 +86,8 @@ async function waitForFonts() {
   try {
     await document.fonts.ready;
     await new Promise((r) => requestAnimationFrame(r));
-    ScrollTrigger.refresh();
   } catch (e) {
     console.warn('Font loading failed:', e);
-    ScrollTrigger.refresh();
   }
 }
 

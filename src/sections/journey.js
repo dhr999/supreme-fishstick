@@ -7,7 +7,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createTimelinePathChart, renderTimelinePathStatic, defaultMilestones } from '../charts/timelinePath.js';
 import { createMatchMedia, prefersReducedMotion, easings, durations } from '../lib/motion.js';
-import { createPinnedScrubConfig, createPinnedStepsConfig } from '../lib/scroll.js';
+import { createPinnedScrubConfig } from '../lib/scroll.js';
 
 gsap.registerPlugin(ScrollTrigger);
 

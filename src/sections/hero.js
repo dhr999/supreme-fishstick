@@ -34,7 +34,6 @@ export class HeroSection {
     this.createChart();
     this.setupAnimations();
     this.setupScrollTrigger();
-    this.setupReducedMotion();
   }
 
   cacheElements() {
@@ -120,8 +119,6 @@ export class HeroSection {
     });
   }
 
-  setupReducedMotion() {
-  }
 
   refresh() {
     ScrollTrigger.refresh();

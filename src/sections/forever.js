@@ -35,7 +35,6 @@ export class ForeverSection {
     this.createSparkles();
     this.setupAnimations();
     this.setupScrollTriggers();
-    this.setupReducedMotion();
   }
 
   cacheElements() {
@@ -178,8 +177,6 @@ export class ForeverSection {
     });
   }
 
-  setupReducedMotion() {
-  }
 
   refresh() {
     ScrollTrigger.refresh();
