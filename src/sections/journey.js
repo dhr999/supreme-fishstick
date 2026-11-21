@@ -35,7 +35,6 @@ export class JourneySection {
 
     this.setupAnimations();
     this.setupScrollTriggers();
-    this.setupReducedMotion();
   }
 
   cacheElements() {
@@ -60,6 +59,11 @@ export class JourneySection {
       }
     }
 
+    if (prefersReducedMotion()) {
+      this.chart = renderTimelinePathStatic(this.elements.chartContainer, { width: 800, height: 200 });
+      return;
+    }
+
     this.chart = createTimelinePathChart(this.elements.chartContainer, {
       width: 800,
       height: 200,
@@ -67,10 +71,6 @@ export class JourneySection {
       autoPlay: false,
       drawDuration: durations.slowest,
     });
-
-    if (prefersReducedMotion()) {
-      renderTimelinePathStatic(this.elements.chartContainer, { width: 800, height: 200 });
-    }
   }
 
   setupAnimations() {

@@ -263,13 +263,24 @@ export function createMilestoneMarker(cx, cy, index, data = {}) {
   group.appendChild(label);
   group.appendChild(date);
 
-  // Track active animations for cleanup
+  // Track all owned animations for cleanup
   let animateInTimeline = null;
   let animateOutTween = null;
   let activeTweens = [];
 
-  function killActiveTweens() {
+  function killAllOwnedAnimations() {
+    animateInTimeline?.kill();
+    animateOutTween?.kill();
     activeTweens.forEach(tween => tween?.kill());
+    animateInTimeline = null;
+    animateOutTween = null;
+    activeTweens = [];
+  }
+
+  function killEntranceAndActive() {
+    animateInTimeline?.kill();
+    activeTweens.forEach(tween => tween?.kill());
+    animateInTimeline = null;
     activeTweens = [];
   }
 
@@ -281,6 +292,9 @@ export function createMilestoneMarker(cx, cy, index, data = {}) {
     label,
     date,
     animateIn: (delay = 0) => {
+      // Kill any previous entrance and active animations before starting new
+      killEntranceAndActive();
+
       const tl = gsap.timeline({ delay });
       tl.to(innerDot, {
         opacity: 1,
@@ -308,6 +322,10 @@ export function createMilestoneMarker(cx, cy, index, data = {}) {
       return tl;
     },
     animateOut: () => {
+      // Kill entrance timeline including its repeating pulse before animating out
+      animateInTimeline?.kill();
+      animateInTimeline = null;
+
       const tween = gsap.to([innerDot, outerRing, label, date, pulseRing], {
         opacity: 0,
         duration: 0.2,
@@ -317,23 +335,16 @@ export function createMilestoneMarker(cx, cy, index, data = {}) {
       return tween;
     },
     setActive: active => {
-      killActiveTweens();
-      const tween1 = gsap.to([innerDot, outerRing], {
-        opacity: active ? 1 : 0.3,
-        duration: 0.3,
-      });
-      const tween2 = gsap.to(label, {
+      killEntranceAndActive();
+      // Only animate label color, not opacity. Visibility is controlled by animateIn/animateOut.
+      const tween = gsap.to(label, {
         fill: active ? 'var(--color-primary-500)' : 'var(--color-text-secondary)',
         duration: 0.3,
       });
-      activeTweens.push(tween1, tween2);
+      activeTweens.push(tween);
     },
     cleanup: () => {
-      animateInTimeline?.kill();
-      animateOutTween?.kill();
-      killActiveTweens();
-      animateInTimeline = null;
-      animateOutTween = null;
+      killAllOwnedAnimations();
     },
   };
 }

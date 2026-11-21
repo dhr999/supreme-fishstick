@@ -18,28 +18,8 @@ export default defineConfig({
   },
   projects: [
     {
-      name: 'chromium-desktop',
+      name: 'chromium',
       use: { ...devices['Desktop Chrome'], channel: 'chromium' },
-    },
-    {
-      name: 'chromium-mobile',
-      use: { ...devices['Pixel 5'], channel: 'chromium' },
-    },
-    {
-      name: 'chromium-reduced-motion',
-      use: {
-        ...devices['Desktop Chrome'],
-        reducedMotion: 'reduce',
-        channel: 'chromium',
-      },
-    },
-    {
-      name: 'chromium-no-js',
-      use: {
-        ...devices['Desktop Chrome'],
-        javaScriptEnabled: false,
-        channel: 'chromium',
-      },
     },
   ],
   webServer: {

@@ -211,13 +211,13 @@
 }
 
 .milestone-ring-outer {
-  transition: opacity var(--duration-normal) var(--ease-out), stroke var(--duration-normal) var(--ease-out);
+  transition: stroke var(--duration-normal) var(--ease-out);
 }
 
 .milestone-dot {
   transform-origin: center center;
   transform: scale(0);
-  transition: transform var(--duration-normal) var(--ease-out);
+  /* No CSS transform transition - GSAP handles it */
 }
 
 .milestone-pulse {
@@ -227,7 +227,8 @@
 
 .milestone-label,
 .milestone-date {
-  transition: opacity var(--duration-normal) var(--ease-out), fill var(--duration-normal) var(--ease-out);
+  transition: fill var(--duration-normal) var(--ease-out);
+  /* No CSS opacity transition - GSAP handles it via animateIn/animateOut */
 }
 
 /* Active milestone */
