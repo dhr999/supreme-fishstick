@@ -1,337 +1,434 @@
 /* ==========================================================================
-   Ribbon Bow - White Satin Ribbon Bow for Envelope
-   Builds a bow from: ribbon band (wrap), two loops, a knot, two tails.
-   Uses TubeGeometry along curves for a realistic tied-bow look.
+   Ribbon Bow - White Satin Ribbon Bow as Inline SVG
+   Premium white satin bow with sculpted loops, compact knot, flowing tails.
+   Crosses envelope horizontally and vertically through center (500, 350).
+   Exports: createRibbonBow() -> { element, parts, dispose }
+   No Three.js, no GSAP dependencies.
    ========================================================================== */
 
-import * as THREE from 'three';
-
-/* -----------------------------------------------------------------------
-   Brand / Design Constants
-   ----------------------------------------------------------------------- */
-const RIBBON_WIDTH = 0.08;      // width of the ribbon strip
-const RIBBON_THICKNESS = 0.012; // thickness (depth) of the ribbon
-const RIBBON_COLOR = 0xffffff;  // pure white satin
-
-// Bow proportions relative to envelope flap area
-const BOW_SCALE = 1.0; // master scale for the whole bow assembly
-
-// Loop dimensions
-const LOOP_RADIUS = 0.38 * BOW_SCALE;
-const LOOP_HEIGHT = 0.28 * BOW_SCALE;
-
-// Knot dimensions
-const KNOT_RADIUS = 0.14 * BOW_SCALE;
-
-// Tail dimensions
-const TAIL_LENGTH = 0.65 * BOW_SCALE;
-const TAIL_CURL = 0.12; // slight curl at ends
-
-// Band dimensions (wraps around envelope)
-const BAND_HORIZONTAL_WIDTH = 2.6 * 0.94; // matches pocket width
-const BAND_VERTICAL_HEIGHT = 1.8 * 0.94;  // matches pocket height
-const BAND_OFFSET_Z = 0.035; // sits slightly above pocket surface
-
-/* -----------------------------------------------------------------------
-   Satin Material (MeshPhysicalMaterial with clearcoat sheen)
-   ----------------------------------------------------------------------- */
-function createSatinMaterial() {
-  return new THREE.MeshPhysicalMaterial({
-    color: RIBBON_COLOR,
-    roughness: 0.15,
-    metalness: 0.02,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.08,
-    sheen: 0.6,
-    sheenRoughness: 0.25,
-    sheenColor: 0xffffff,
-    side: THREE.DoubleSide,
-    transparent: false,
-  });
-}
-
-/* -----------------------------------------------------------------------
-   Curve Builders for Ribbon Segments
-   Each returns a THREE.CurvePath that TubeGeometry can follow.
-   ----------------------------------------------------------------------- */
-
-// Horizontal band across the envelope (centered, wraps around)
-function createHorizontalBandCurve() {
-  const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-BAND_HORIZONTAL_WIDTH / 2 - 0.02, 0, BAND_OFFSET_Z),
-    new THREE.Vector3(-BAND_HORIZONTAL_WIDTH / 2, 0, BAND_OFFSET_Z),
-    new THREE.Vector3(0, 0, BAND_OFFSET_Z),
-    new THREE.Vector3(BAND_HORIZONTAL_WIDTH / 2, 0, BAND_OFFSET_Z),
-    new THREE.Vector3(BAND_HORIZONTAL_WIDTH / 2 + 0.02, 0, BAND_OFFSET_Z),
-  ]);
-  curve.closed = false;
-  return curve;
-}
-
-// Vertical band down the center (passes behind the knot)
-function createVerticalBandCurve() {
-  const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, BAND_VERTICAL_HEIGHT / 2 + 0.02, BAND_OFFSET_Z),
-    new THREE.Vector3(0, BAND_VERTICAL_HEIGHT / 2, BAND_OFFSET_Z),
-    new THREE.Vector3(0, KNOT_RADIUS * 1.5, BAND_OFFSET_Z),
-    new THREE.Vector3(0, -KNOT_RADIUS * 1.5, BAND_OFFSET_Z),
-    new THREE.Vector3(0, -BAND_VERTICAL_HEIGHT / 2, BAND_OFFSET_Z),
-    new THREE.Vector3(0, -BAND_VERTICAL_HEIGHT / 2 - 0.02, BAND_OFFSET_Z),
-  ]);
-  curve.closed = false;
-  return curve;
-}
-
-// Left loop (arches up and left from knot)
-function createLeftLoopCurve() {
-  const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-KNOT_RADIUS * 0.8, 0, BAND_OFFSET_Z), // starts at knot left
-    new THREE.Vector3(-LOOP_RADIUS * 0.6, LOOP_HEIGHT * 0.3, BAND_OFFSET_Z + 0.02),
-    new THREE.Vector3(-LOOP_RADIUS, LOOP_HEIGHT * 0.7, BAND_OFFSET_Z + 0.05),
-    new THREE.Vector3(-LOOP_RADIUS * 0.8, LOOP_HEIGHT, BAND_OFFSET_Z + 0.08),
-    new THREE.Vector3(-LOOP_RADIUS * 0.3, LOOP_HEIGHT * 0.9, BAND_OFFSET_Z + 0.06),
-    new THREE.Vector3(0, LOOP_HEIGHT * 0.5, BAND_OFFSET_Z + 0.03), // crosses toward knot center
-  ]);
-  curve.closed = false;
-  return curve;
-}
-
-// Right loop (arches up and right from knot)
-function createRightLoopCurve() {
-  const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(KNOT_RADIUS * 0.8, 0, BAND_OFFSET_Z), // starts at knot right
-    new THREE.Vector3(LOOP_RADIUS * 0.6, LOOP_HEIGHT * 0.3, BAND_OFFSET_Z + 0.02),
-    new THREE.Vector3(LOOP_RADIUS, LOOP_HEIGHT * 0.7, BAND_OFFSET_Z + 0.05),
-    new THREE.Vector3(LOOP_RADIUS * 0.8, LOOP_HEIGHT, BAND_OFFSET_Z + 0.08),
-    new THREE.Vector3(LOOP_RADIUS * 0.3, LOOP_HEIGHT * 0.9, BAND_OFFSET_Z + 0.06),
-    new THREE.Vector3(0, LOOP_HEIGHT * 0.5, BAND_OFFSET_Z + 0.03), // crosses toward knot center
-  ]);
-  curve.closed = false;
-  return curve;
-}
-
-// Knot - a small bunched center piece (torus-like but flattened)
-function createKnotGeometry() {
-  // Use a squashed torus for the knot center
-  return new THREE.TorusGeometry(KNOT_RADIUS, KNOT_RADIUS * 0.45, 12, 24, Math.PI * 2);
-}
-
-// Left tail - hangs down from left side of knot, curls slightly
-function createLeftTailCurve() {
-  const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-KNOT_RADIUS * 1.1, -KNOT_RADIUS * 0.5, BAND_OFFSET_Z),
-    new THREE.Vector3(-KNOT_RADIUS * 1.3, -TAIL_LENGTH * 0.3, BAND_OFFSET_Z),
-    new THREE.Vector3(-KNOT_RADIUS * 1.5, -TAIL_LENGTH * 0.6, BAND_OFFSET_Z - 0.02),
-    new THREE.Vector3(-KNOT_RADIUS * 1.4, -TAIL_LENGTH, BAND_OFFSET_Z - 0.04),
-  ]);
-  curve.closed = false;
-  return curve;
-}
-
-// Right tail - hangs down from right side of knot, curls slightly opposite
-function createRightTailCurve() {
-  const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(KNOT_RADIUS * 1.1, -KNOT_RADIUS * 0.5, BAND_OFFSET_Z),
-    new THREE.Vector3(KNOT_RADIUS * 1.3, -TAIL_LENGTH * 0.3, BAND_OFFSET_Z),
-    new THREE.Vector3(KNOT_RADIUS * 1.5, -TAIL_LENGTH * 0.6, BAND_OFFSET_Z + 0.02),
-    new THREE.Vector3(KNOT_RADIUS * 1.4, -TAIL_LENGTH, BAND_OFFSET_Z + 0.04),
-  ]);
-  curve.closed = false;
-  return curve;
-}
-
-/* -----------------------------------------------------------------------
-   Create a ribbon mesh from a curve using TubeGeometry
-   ----------------------------------------------------------------------- */
-function createRibbonFromCurve(curve, material, tubularSegments = 64, radialSegments = 8) {
-  const geometry = new THREE.TubeGeometry(
-    curve,
-    tubularSegments,
-    RIBBON_WIDTH / 2, // radius = half width
-    radialSegments,
-    false // closed
-  );
-
-  // Rotate the tube so the flat side faces the camera (ribbon lies flat)
-  geometry.rotateX(Math.PI / 2);
-
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
-/* -----------------------------------------------------------------------
-   RibbonBow Class - manages the bow assembly and its animation states
-   ----------------------------------------------------------------------- */
-export class RibbonBow {
-  constructor() {
-    this.group = new THREE.Group();
-    this.group.name = 'RibbonBow';
-
-    this.material = createSatinMaterial();
-
-    // Components
-    this.horizontalBand = null;
-    this.verticalBand = null;
-    this.leftLoop = null;
-    this.rightLoop = null;
-    this.knot = null;
-    this.leftTail = null;
-    this.rightTail = null;
-
-    // Animation targets (for GSAP)
-    this.loopScale = { left: 1, right: 1 };
-    this.tailPosition = {
-      left: { x: 0, y: 0, z: 0, rotZ: 0 },
-      right: { x: 0, y: 0, z: 0, rotZ: 0 },
-    };
-    this.tailOpacity = { left: 1, right: 1 };
-    this.knotScale = { value: 1 };
-
-    this.build();
-  }
-
-  build() {
-    // Horizontal band (wraps around envelope horizontally)
-    this.horizontalBand = createRibbonFromCurve(
-      createHorizontalBandCurve(),
-      this.material,
-      48
-    );
-    this.group.add(this.horizontalBand);
-
-    // Vertical band (wraps around envelope vertically, behind knot)
-    this.verticalBand = createRibbonFromCurve(
-      createVerticalBandCurve(),
-      this.material,
-      48
-    );
-    this.group.add(this.verticalBand);
-
-    // Left loop
-    this.leftLoop = createRibbonFromCurve(
-      createLeftLoopCurve(),
-      this.material,
-      48
-    );
-    this.group.add(this.leftLoop);
-
-    // Right loop
-    this.rightLoop = createRibbonFromCurve(
-      createRightLoopCurve(),
-      this.material,
-      48
-    );
-    this.group.add(this.rightLoop);
-
-    // Knot (center)
-    const knotGeo = createKnotGeometry();
-    this.knot = new THREE.Mesh(knotGeo, this.material);
-    this.knot.position.set(0, 0, BAND_OFFSET_Z + 0.02);
-    this.knot.rotation.x = Math.PI / 2; // lay flat
-    this.knot.castShadow = true;
-    this.knot.receiveShadow = true;
-    this.group.add(this.knot);
-
-    // Left tail
-    this.leftTail = createRibbonFromCurve(
-      createLeftTailCurve(),
-      this.material,
-      32
-    );
-    this.group.add(this.leftTail);
-
-    // Right tail
-    this.rightTail = createRibbonFromCurve(
-      createRightTailCurve(),
-      this.material,
-      32
-    );
-    this.group.add(this.rightTail);
-
-    // Position the whole bow at the center of the flap
-    // The flap's local origin is at its top edge (hinge), flap center is at y = -FLAP_H/2
-    // We'll let the parent (intro.js) position this group correctly on the flap
-  }
-
-  /* -----------------------------------------------------------------------
-     Animation Helpers - called by GSAP timeline in intro.js
-     ----------------------------------------------------------------------- */
-
-  // Phase 1: Loops collapse into knot & vanish (~0.5s)
-  collapseLoops() {
-    // We'll animate the loop meshes' scale and opacity
-    // Return an object GSAP can tween
-    return {
-      leftLoopScale: this.loopScale.left,
-      rightLoopScale: this.loopScale.right,
-      knotScale: this.knotScale.value,
-      // Internal: we'll map these to actual mesh transforms in an onUpdate
-      // Or we can directly tween mesh.scale - simpler:
-    };
-  }
-
-  // Direct mesh access for GSAP
-  getMeshes() {
-    return {
-      leftLoop: this.leftLoop,
-      rightLoop: this.rightLoop,
-      knot: this.knot,
-      leftTail: this.leftTail,
-      rightTail: this.rightTail,
-      horizontalBand: this.horizontalBand,
-      verticalBand: this.verticalBand,
-    };
-  }
-
-  // Phase 2: Tails part - left UP, right DOWN with flutter (~0.9s)
-  // Returns target positions for GSAP
-  getTailPartTargets() {
-    return {
-      left: {
-        x: -0.8,
-        y: 0.6,
-        z: 0.5,
-        rotZ: -0.5, // slight rotation flutter
-      },
-      right: {
-        x: 0.8,
-        y: -0.8,
-        z: 0.5,
-        rotZ: 0.5,
-      },
-    };
-  }
-
-  // Phase 3: Tails fade/drift off (~0.4s)
-  getTailFadeTargets() {
-    return {
-      left: { x: -1.2, y: 1.0, z: 0.8, rotZ: -1.0, opacity: 0 },
-      right: { x: 1.2, y: -1.2, z: 0.8, rotZ: 1.0, opacity: 0 },
-    };
-  }
-
-  // Phase 4: Bands fade out (after tails gone)
-  getBandFadeTargets() {
-    return { opacity: 0 };
-  }
-
-  /* -----------------------------------------------------------------------
-     Cleanup
-     ----------------------------------------------------------------------- */
-  dispose() {
-    if (this.material) {
-      this.material.dispose();
-    }
-    // Geometries are disposed by the parent IntroSection via _resources
-    this.group.clear();
-  }
-}
-
-/* -----------------------------------------------------------------------
-   Factory Function
-   ----------------------------------------------------------------------- */
+/**
+ * Creates the SVG ribbon bow element with all animatable parts.
+ * @returns {{ element: SVGSVGElement, parts: Object, dispose: Function }}
+ */
 export function createRibbonBow() {
-  return new RibbonBow();
+  const svgNS = 'http://www.w3.org/2000/svg';
+
+  // Create main SVG element
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('viewBox', '0 0 1000 700');
+  svg.setAttribute('class', 'intro__ribbon');
+  svg.setAttribute('width', '1000');
+  svg.setAttribute('height', '700');
+  svg.style.position = 'absolute';
+  svg.style.top = '0';
+  svg.style.left = '0';
+  svg.style.pointerEvents = 'none';
+  svg.style.overflow = 'visible';
+
+  // Define gradients for white satin look
+  const defs = document.createElementNS(svgNS, 'defs');
+
+  // Main ribbon gradient - white satin with pearl highlights
+  const ribbonGrad = document.createElementNS(svgNS, 'linearGradient');
+  ribbonGrad.setAttribute('id', 'ribbonGrad');
+  ribbonGrad.setAttribute('x1', '0%');
+  ribbonGrad.setAttribute('y1', '0%');
+  ribbonGrad.setAttribute('x2', '100%');
+  ribbonGrad.setAttribute('y2', '100%');
+  ribbonGrad.innerHTML = `
+    <stop offset="0%" stop-color="#ffffff"/>
+    <stop offset="20%" stop-color="#f8f8ff"/>
+    <stop offset="40%" stop-color="#e8e8f0"/>
+    <stop offset="50%" stop-color="#f0f0f8"/>
+    <stop offset="60%" stop-color="#e8e8f0"/>
+    <stop offset="80%" stop-color="#f8f8ff"/>
+    <stop offset="100%" stop-color="#ffffff"/>
+  `;
+  defs.appendChild(ribbonGrad);
+
+  // Highlight gradient for loop tops
+  const highlightGrad = document.createElementNS(svgNS, 'linearGradient');
+  highlightGrad.setAttribute('id', 'highlightGrad');
+  highlightGrad.setAttribute('x1', '0%');
+  highlightGrad.setAttribute('y1', '0%');
+  highlightGrad.setAttribute('x2', '0%');
+  highlightGrad.setAttribute('y2', '100%');
+  highlightGrad.innerHTML = `
+    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
+    <stop offset="30%" stop-color="#f0f0f8" stop-opacity="0.7"/>
+    <stop offset="60%" stop-color="#e0e0f0" stop-opacity="0.5"/>
+    <stop offset="100%" stop-color="#d0d0e8" stop-opacity="0.3"/>
+  `;
+  defs.appendChild(highlightGrad);
+
+  // Shadow gradient for depth
+  const shadowGrad = document.createElementNS(svgNS, 'linearGradient');
+  shadowGrad.setAttribute('id', 'shadowGrad');
+  shadowGrad.setAttribute('x1', '0%');
+  shadowGrad.setAttribute('y1', '0%');
+  shadowGrad.setAttribute('x2', '0%');
+  shadowGrad.setAttribute('y2', '100%');
+  shadowGrad.innerHTML = `
+    <stop offset="0%" stop-color="#c8c8d8" stop-opacity="0.25"/>
+    <stop offset="50%" stop-color="#b0b0c8" stop-opacity="0.35"/>
+    <stop offset="100%" stop-color="#9898b0" stop-opacity="0.45"/>
+  `;
+  defs.appendChild(shadowGrad);
+
+  // Knot gradient - more dimensional
+  const knotGrad = document.createElementNS(svgNS, 'radialGradient');
+  knotGrad.setAttribute('id', 'knotGrad');
+  knotGrad.setAttribute('cx', '50%');
+  knotGrad.setAttribute('cy', '35%');
+  knotGrad.setAttribute('r', '60%');
+  knotGrad.innerHTML = `
+    <stop offset="0%" stop-color="#ffffff"/>
+    <stop offset="30%" stop-color="#f0f0f8"/>
+    <stop offset="60%" stop-color="#e0e0f0"/>
+    <stop offset="100%" stop-color="#c8c8d8"/>
+  `;
+  defs.appendChild(knotGrad);
+
+  // Tail gradient - fading
+  const tailGrad = document.createElementNS(svgNS, 'linearGradient');
+  tailGrad.setAttribute('id', 'tailGrad');
+  tailGrad.setAttribute('x1', '0%');
+  tailGrad.setAttribute('y1', '0%');
+  tailGrad.setAttribute('x2', '0%');
+  tailGrad.setAttribute('y2', '100%');
+  tailGrad.innerHTML = `
+    <stop offset="0%" stop-color="#f0f0f8"/>
+    <stop offset="40%" stop-color="#e8e8f0"/>
+    <stop offset="70%" stop-color="#d8d8e8"/>
+    <stop offset="100%" stop-color="#c8c8d8"/>
+  `;
+  defs.appendChild(tailGrad);
+
+  // Subtle drop shadow filter
+  const filter = document.createElementNS(svgNS, 'filter');
+  filter.setAttribute('id', 'ribbonShadow');
+  filter.setAttribute('x', '-20%');
+  filter.setAttribute('y', '-20%');
+  filter.setAttribute('width', '140%');
+  filter.setAttribute('height', '140%');
+  filter.innerHTML = `
+    <feGaussianBlur in="SourceAlpha" stdDeviation="2.5" result="blur"/>
+    <feOffset dx="1" dy="2" result="offsetBlur"/>
+    <feComponentTransfer>
+      <feFuncA type="linear" slope="0.25"/>
+    </feComponentTransfer>
+    <feMerge>
+      <feMergeNode in="offsetBlur"/>
+      <feMergeNode in="SourceGraphic"/>
+    </feMerge>
+  `;
+  defs.appendChild(filter);
+
+  // Soft shadow for loops (deeper)
+  const loopShadowFilter = document.createElementNS(svgNS, 'filter');
+  loopShadowFilter.setAttribute('id', 'loopShadow');
+  loopShadowFilter.setAttribute('x', '-30%');
+  loopShadowFilter.setAttribute('y', '-30%');
+  loopShadowFilter.setAttribute('width', '160%');
+  loopShadowFilter.setAttribute('height', '160%');
+  loopShadowFilter.innerHTML = `
+    <feGaussianBlur in="SourceAlpha" stdDeviation="4" result="blur"/>
+    <feOffset dx="2" dy="4" result="offsetBlur"/>
+    <feComponentTransfer>
+      <feFuncA type="linear" slope="0.3"/>
+    </feComponentTransfer>
+    <feMerge>
+      <feMergeNode in="offsetBlur"/>
+      <feMergeNode in="SourceGraphic"/>
+    </feMerge>
+  `;
+  defs.appendChild(loopShadowFilter);
+
+  svg.appendChild(defs);
+
+  // Center point where ribbon crosses
+  const CX = 500;
+  const CY = 350;
+
+  // Ribbon dimensions
+  const RIBBON_WIDTH = 56; // Width of the ribbon band
+  const LOOP_WIDTH = 180;  // Width of each loop
+  const LOOP_HEIGHT = 140; // Height of loops from center
+  const KNOT_RADIUS = 48;  // Knot size
+  const TAIL_LENGTH = 280; // Tail length from knot
+  const TAIL_WIDTH = 52;   // Tail width at knot
+
+  // Helper to create a path element with standard attributes
+  function createPath(d, fill, filterId = 'ribbonShadow', transformOrigin = 'center center') {
+    const path = document.createElementNS(svgNS, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('fill', fill);
+    path.setAttribute('filter', `url(#${filterId})`);
+    path.style.transformOrigin = transformOrigin;
+    path.style.transformBox = 'fill-box';
+    return path;
+  }
+
+  // Helper to create a group with transform origin
+  function createGroup(transformOrigin = 'center center') {
+    const g = document.createElementNS(svgNS, 'g');
+    g.style.transformOrigin = transformOrigin;
+    g.style.transformBox = 'fill-box';
+    return g;
+  }
+
+  /* ============================================================
+     HORIZONTAL BAND - crosses full width through center
+     ============================================================ */
+  const horizontalBand = createPath(
+    `M ${CX - 500} ${CY}
+     Q ${CX - 400} ${CY - 8} ${CX - 200} ${CY - 4}
+     Q ${CX - 100} ${CY} ${CX} ${CY + 2}
+     Q ${CX + 100} ${CY + 4} ${CX + 200} ${CY + 2}
+     Q ${CX + 300} ${CY} ${CX + 400} ${CY - 4}
+     Q ${CX + 500} ${CY - 8} ${CX + 500} ${CY}
+     L ${CX + 500} ${CY + RIBBON_WIDTH}
+     Q ${CX + 400} ${CY + RIBBON_WIDTH + 8} ${CX + 200} ${CY + RIBBON_WIDTH + 4}
+     Q ${CX + 100} ${CY + RIBBON_WIDTH} ${CX} ${CY + RIBBON_WIDTH - 2}
+     Q ${CX - 100} ${CY + RIBBON_WIDTH - 4} ${CX - 200} ${CY + RIBBON_WIDTH - 2}
+     Q ${CX - 300} ${CY + RIBBON_WIDTH} ${CX - 400} ${CY + RIBBON_WIDTH + 4}
+     Q ${CX - 500} ${CY + RIBBON_WIDTH + 8} ${CX - 500} ${CY + RIBBON_WIDTH}
+     Z`,
+    'url(#ribbonGrad)'
+  );
+  svg.appendChild(horizontalBand);
+
+  /* ============================================================
+     VERTICAL BAND - crosses full height through center
+     ============================================================ */
+  const verticalBand = createPath(
+    `M ${CX} ${CY - 350}
+     Q ${CX + 6} ${CY - 250} ${CX + 4} ${CY - 150}
+     Q ${CX + 2} ${CY - 80} ${CX} ${CY - 40}
+     Q ${CX - 2} ${CY} ${CX} ${CY + 40}
+     Q ${CX - 4} ${CY + 80} ${CX - 2} ${CY + 150}
+     Q ${CX - 6} ${CY + 250} ${CX - 4} ${CY + 350}
+     L ${CX + RIBBON_WIDTH} ${CY + 350}
+     Q ${CX + RIBBON_WIDTH - 6} ${CY + 250} ${CX + RIBBON_WIDTH - 4} ${CY + 150}
+     Q ${CX + RIBBON_WIDTH - 2} ${CY + 80} ${CX + RIBBON_WIDTH} ${CY + 40}
+     Q ${CX + RIBBON_WIDTH + 2} ${CY} ${CX + RIBBON_WIDTH} ${CY - 40}
+     Q ${CX + RIBBON_WIDTH + 4} ${CY - 80} ${CX + RIBBON_WIDTH + 2} ${CY - 150}
+     Q ${CX + RIBBON_WIDTH + 6} ${CY - 250} ${CX + RIBBON_WIDTH + 4} ${CY - 350}
+     Z`,
+    'url(#ribbonGrad)'
+  );
+  svg.appendChild(verticalBand);
+
+  /* ============================================================
+     LEFT LOOP - broad sculpted loop arching up-left
+     ============================================================ */
+  const leftLoopGroup = createGroup(`${CX - KNOT_RADIUS * 1.2}px ${CY - LOOP_HEIGHT * 0.3}px`);
+  // Main loop shape
+  const leftLoop = createPath(
+    `M ${CX - KNOT_RADIUS * 0.9} ${CY + 8}
+     Q ${CX - LOOP_WIDTH * 0.4} ${CY - LOOP_HEIGHT * 0.2} ${CX - LOOP_WIDTH * 0.7} ${CY - LOOP_HEIGHT * 0.5}
+     Q ${CX - LOOP_WIDTH} ${CY - LOOP_HEIGHT * 0.7} ${CX - LOOP_WIDTH * 0.9} ${CY - LOOP_HEIGHT}
+     Q ${CX - LOOP_WIDTH * 0.6} ${CY - LOOP_HEIGHT * 1.1} ${CX - LOOP_WIDTH * 0.2} ${CY - LOOP_HEIGHT * 0.8}
+     Q ${CX - KNOT_RADIUS * 0.5} ${CY - LOOP_HEIGHT * 0.4} ${CX - KNOT_RADIUS * 0.3} ${CY + 2}
+     Q ${CX - KNOT_RADIUS * 0.6} ${CY - LOOP_HEIGHT * 0.1} ${CX - KNOT_RADIUS * 0.9} ${CY + 8}
+     Z`,
+    'url(#ribbonGrad)',
+    'loopShadow'
+  );
+  // Highlight on top of loop
+  const leftLoopHighlight = createPath(
+    `M ${CX - KNOT_RADIUS * 0.9} ${CY + 4}
+     Q ${CX - LOOP_WIDTH * 0.4} ${CY - LOOP_HEIGHT * 0.25} ${CX - LOOP_WIDTH * 0.7} ${CY - LOOP_HEIGHT * 0.55}
+     Q ${CX - LOOP_WIDTH} ${CY - LOOP_HEIGHT * 0.75} ${CX - LOOP_WIDTH * 0.9} ${CY - LOOP_HEIGHT}
+     Q ${CX - LOOP_WIDTH * 0.75} ${CY - LOOP_HEIGHT * 0.95} ${CX - LOOP_WIDTH * 0.4} ${CY - LOOP_HEIGHT * 0.65}
+     Q ${CX - KNOT_RADIUS * 0.5} ${CY - LOOP_HEIGHT * 0.4} ${CX - KNOT_RADIUS * 0.3} ${CY}
+     Z`,
+    'url(#highlightGrad)',
+    'none'
+  );
+  leftLoopGroup.appendChild(leftLoop);
+  leftLoopGroup.appendChild(leftLoopHighlight);
+  svg.appendChild(leftLoopGroup);
+
+  /* ============================================================
+     RIGHT LOOP - broad sculpted loop arching up-right
+     ============================================================ */
+  const rightLoopGroup = createGroup(`${CX + KNOT_RADIUS * 1.2}px ${CY - LOOP_HEIGHT * 0.3}px`);
+  const rightLoop = createPath(
+    `M ${CX + KNOT_RADIUS * 0.9} ${CY + 8}
+     Q ${CX + LOOP_WIDTH * 0.4} ${CY - LOOP_HEIGHT * 0.2} ${CX + LOOP_WIDTH * 0.7} ${CY - LOOP_HEIGHT * 0.5}
+     Q ${CX + LOOP_WIDTH} ${CY - LOOP_HEIGHT * 0.7} ${CX + LOOP_WIDTH * 0.9} ${CY - LOOP_HEIGHT}
+     Q ${CX + LOOP_WIDTH * 0.6} ${CY - LOOP_HEIGHT * 1.1} ${CX + LOOP_WIDTH * 0.2} ${CY - LOOP_HEIGHT * 0.8}
+     Q ${CX + KNOT_RADIUS * 0.5} ${CY - LOOP_HEIGHT * 0.4} ${CX + KNOT_RADIUS * 0.3} ${CY + 2}
+     Q ${CX + KNOT_RADIUS * 0.6} ${CY - LOOP_HEIGHT * 0.1} ${CX + KNOT_RADIUS * 0.9} ${CY + 8}
+     Z`,
+    'url(#ribbonGrad)',
+    'loopShadow'
+  );
+  const rightLoopHighlight = createPath(
+    `M ${CX + KNOT_RADIUS * 0.9} ${CY + 4}
+     Q ${CX + LOOP_WIDTH * 0.4} ${CY - LOOP_HEIGHT * 0.25} ${CX + LOOP_WIDTH * 0.7} ${CY - LOOP_HEIGHT * 0.55}
+     Q ${CX + LOOP_WIDTH} ${CY - LOOP_HEIGHT * 0.75} ${CX + LOOP_WIDTH * 0.9} ${CY - LOOP_HEIGHT}
+     Q ${CX + LOOP_WIDTH * 0.75} ${CY - LOOP_HEIGHT * 0.95} ${CX + LOOP_WIDTH * 0.4} ${CY - LOOP_HEIGHT * 0.65}
+     Q ${CX + KNOT_RADIUS * 0.5} ${CY - LOOP_HEIGHT * 0.4} ${CX + KNOT_RADIUS * 0.3} ${CY}
+     Z`,
+    'url(#highlightGrad)',
+    'none'
+  );
+  rightLoopGroup.appendChild(rightLoop);
+  rightLoopGroup.appendChild(rightLoopHighlight);
+  svg.appendChild(rightLoopGroup);
+
+  /* ============================================================
+     KNOT - compact dimensional center
+     ============================================================ */
+  const knotGroup = createGroup(`${CX}px ${CY}px`);
+  // Main knot shape - bunched ribbon
+  const knot = createPath(
+    `M ${CX - KNOT_RADIUS * 0.85} ${CY - KNOT_RADIUS * 0.3}
+     Q ${CX - KNOT_RADIUS * 0.5} ${CY - KNOT_RADIUS * 0.8} ${CX} ${CY - KNOT_RADIUS * 0.9}
+     Q ${CX + KNOT_RADIUS * 0.5} ${CY - KNOT_RADIUS * 0.8} ${CX + KNOT_RADIUS * 0.85} ${CY - KNOT_RADIUS * 0.3}
+     Q ${CX + KNOT_RADIUS * 0.9} ${CY + KNOT_RADIUS * 0.1} ${CX + KNOT_RADIUS * 0.6} ${CY + KNOT_RADIUS * 0.5}
+     Q ${CX} ${CY + KNOT_RADIUS * 0.7} ${CX - KNOT_RADIUS * 0.6} ${CY + KNOT_RADIUS * 0.5}
+     Q ${CX - KNOT_RADIUS * 0.9} ${CY + KNOT_RADIUS * 0.1} ${CX - KNOT_RADIUS * 0.85} ${CY - KNOT_RADIUS * 0.3}
+     Z`,
+    'url(#knotGrad)',
+    'loopShadow'
+  );
+  // Knot highlight
+  const knotHighlight = createPath(
+    `M ${CX - KNOT_RADIUS * 0.5} ${CY - KNOT_RADIUS * 0.2}
+     Q ${CX - KNOT_RADIUS * 0.2} ${CY - KNOT_RADIUS * 0.6} ${CX} ${CY - KNOT_RADIUS * 0.65}
+     Q ${CX + KNOT_RADIUS * 0.2} ${CY - KNOT_RADIUS * 0.6} ${CX + KNOT_RADIUS * 0.5} ${CY - KNOT_RADIUS * 0.2}
+     Q ${CX + KNOT_RADIUS * 0.4} ${CY - KNOT_RADIUS * 0.1} ${CX} ${CY - KNOT_RADIUS * 0.3}
+     Q ${CX - KNOT_RADIUS * 0.4} ${CY - KNOT_RADIUS * 0.1} ${CX - KNOT_RADIUS * 0.5} ${CY - KNOT_RADIUS * 0.2}
+     Z`,
+    'url(#highlightGrad)',
+    'none'
+  );
+  knotGroup.appendChild(knot);
+  knotGroup.appendChild(knotHighlight);
+  svg.appendChild(knotGroup);
+
+  /* ============================================================
+     LEFT TAIL - flowing down from left side of knot
+     ============================================================ */
+  const leftTailGroup = createGroup(`${CX - KNOT_RADIUS * 1.1}px ${CY + KNOT_RADIUS * 0.4}px`);
+  const leftTail = createPath(
+    `M ${CX - KNOT_RADIUS * 1.1} ${CY + KNOT_RADIUS * 0.4}
+     Q ${CX - KNOT_RADIUS * 1.5} ${CY + TAIL_LENGTH * 0.15} ${CX - KNOT_RADIUS * 1.8} ${CY + TAIL_LENGTH * 0.35}
+     Q ${CX - KNOT_RADIUS * 2.0} ${CY + TAIL_LENGTH * 0.55} ${CX - KNOT_RADIUS * 1.7} ${CY + TAIL_LENGTH * 0.75}
+     Q ${CX - KNOT_RADIUS * 1.3} ${CY + TAIL_LENGTH * 0.9} ${CX - KNOT_RADIUS * 1.0} ${CY + TAIL_LENGTH}
+     L ${CX - KNOT_RADIUS * 0.3} ${CY + TAIL_LENGTH}
+     Q ${CX - KNOT_RADIUS * 0.6} ${CY + TAIL_LENGTH * 0.9} ${CX - KNOT_RADIUS * 1.0} ${CY + TAIL_LENGTH * 0.75}
+     Q ${CX - KNOT_RADIUS * 1.3} ${CY + TAIL_LENGTH * 0.55} ${CX - KNOT_RADIUS * 1.1} ${CY + TAIL_LENGTH * 0.35}
+     Q ${CX - KNOT_RADIUS * 0.9} ${CY + TAIL_LENGTH * 0.15} ${CX - KNOT_RADIUS * 1.1} ${CY + KNOT_RADIUS * 0.4}
+     Z`,
+    'url(#tailGrad)',
+    'ribbonShadow'
+  );
+  // Tail highlight (center line)
+  const leftTailHighlight = createPath(
+    `M ${CX - KNOT_RADIUS * 0.8} ${CY + KNOT_RADIUS * 0.5}
+     Q ${CX - KNOT_RADIUS * 1.1} ${CY + TAIL_LENGTH * 0.2} ${CX - KNOT_RADIUS * 1.3} ${CY + TAIL_LENGTH * 0.4}
+     Q ${CX - KNOT_RADIUS * 1.2} ${CY + TAIL_LENGTH * 0.6} ${CX - KNOT_RADIUS * 1.0} ${CY + TAIL_LENGTH * 0.8}
+     Q ${CX - KNOT_RADIUS * 0.8} ${CY + TAIL_LENGTH * 0.95} ${CX - KNOT_RADIUS * 0.7} ${CY + TAIL_LENGTH * 0.98}
+     L ${CX - KNOT_RADIUS * 0.6} ${CY + TAIL_LENGTH * 0.98}
+     Q ${CX - KNOT_RADIUS * 0.8} ${CY + TAIL_LENGTH * 0.9} ${CX - KNOT_RADIUS * 1.0} ${CY + TAIL_LENGTH * 0.7}
+     Q ${CX - KNOT_RADIUS * 1.1} ${CY + TAIL_LENGTH * 0.5} ${CX - KNOT_RADIUS * 1.0} ${CY + TAIL_LENGTH * 0.3}
+     Q ${CX - KNOT_RADIUS * 0.9} ${CY + TAIL_LENGTH * 0.15} ${CX - KNOT_RADIUS * 0.8} ${CY + KNOT_RADIUS * 0.5}
+     Z`,
+    'url(#highlightGrad)',
+    'none'
+  );
+  // Tail end cut (angled)
+  const leftTailEnd = createPath(
+    `M ${CX - KNOT_RADIUS * 1.0} ${CY + TAIL_LENGTH}
+     L ${CX - KNOT_RADIUS * 0.3} ${CY + TAIL_LENGTH}
+     L ${CX - KNOT_RADIUS * 0.6} ${CY + TAIL_LENGTH + 12}
+     L ${CX - KNOT_RADIUS * 1.3} ${CY + TAIL_LENGTH + 12}
+     Z`,
+    'url(#tailGrad)',
+    'ribbonShadow'
+  );
+  leftTailGroup.appendChild(leftTail);
+  leftTailGroup.appendChild(leftTailHighlight);
+  leftTailGroup.appendChild(leftTailEnd);
+  svg.appendChild(leftTailGroup);
+
+  /* ============================================================
+     RIGHT TAIL - flowing down from right side of knot
+     ============================================================ */
+  const rightTailGroup = createGroup(`${CX + KNOT_RADIUS * 1.1}px ${CY + KNOT_RADIUS * 0.4}px`);
+  const rightTail = createPath(
+    `M ${CX + KNOT_RADIUS * 1.1} ${CY + KNOT_RADIUS * 0.4}
+     Q ${CX + KNOT_RADIUS * 1.5} ${CY + TAIL_LENGTH * 0.15} ${CX + KNOT_RADIUS * 1.8} ${CY + TAIL_LENGTH * 0.35}
+     Q ${CX + KNOT_RADIUS * 2.0} ${CY + TAIL_LENGTH * 0.55} ${CX + KNOT_RADIUS * 1.7} ${CY + TAIL_LENGTH * 0.75}
+     Q ${CX + KNOT_RADIUS * 1.3} ${CY + TAIL_LENGTH * 0.9} ${CX + KNOT_RADIUS * 1.0} ${CY + TAIL_LENGTH}
+     L ${CX + KNOT_RADIUS * 0.3} ${CY + TAIL_LENGTH}
+     Q ${CX + KNOT_RADIUS * 0.6} ${CY + TAIL_LENGTH * 0.9} ${CX + KNOT_RADIUS * 1.0} ${CY + TAIL_LENGTH * 0.75}
+     Q ${CX + KNOT_RADIUS * 1.3} ${CY + TAIL_LENGTH * 0.55} ${CX + KNOT_RADIUS * 1.1} ${CY + TAIL_LENGTH * 0.35}
+     Q ${CX + KNOT_RADIUS * 0.9} ${CY + TAIL_LENGTH * 0.15} ${CX + KNOT_RADIUS * 1.1} ${CY + KNOT_RADIUS * 0.4}
+     Z`,
+    'url(#tailGrad)',
+    'ribbonShadow'
+  );
+  const rightTailHighlight = createPath(
+    `M ${CX + KNOT_RADIUS * 0.8} ${CY + KNOT_RADIUS * 0.5}
+     Q ${CX + KNOT_RADIUS * 1.1} ${CY + TAIL_LENGTH * 0.2} ${CX + KNOT_RADIUS * 1.3} ${CY + TAIL_LENGTH * 0.4}
+     Q ${CX + KNOT_RADIUS * 1.2} ${CY + TAIL_LENGTH * 0.6} ${CX + KNOT_RADIUS * 1.0} ${CY + TAIL_LENGTH * 0.8}
+     Q ${CX + KNOT_RADIUS * 0.8} ${CY + TAIL_LENGTH * 0.95} ${CX + KNOT_RADIUS * 0.7} ${CY + TAIL_LENGTH * 0.98}
+     L ${CX + KNOT_RADIUS * 0.6} ${CY + TAIL_LENGTH * 0.98}
+     Q ${CX + KNOT_RADIUS * 0.8} ${CY + TAIL_LENGTH * 0.9} ${CX + KNOT_RADIUS * 1.0} ${CY + TAIL_LENGTH * 0.7}
+     Q ${CX + KNOT_RADIUS * 1.1} ${CY + TAIL_LENGTH * 0.5} ${CX + KNOT_RADIUS * 1.0} ${CY + TAIL_LENGTH * 0.3}
+     Q ${CX + KNOT_RADIUS * 0.9} ${CY + TAIL_LENGTH * 0.15} ${CX + KNOT_RADIUS * 0.8} ${CY + KNOT_RADIUS * 0.5}
+     Z`,
+    'url(#highlightGrad)',
+    'none'
+  );
+  const rightTailEnd = createPath(
+    `M ${CX + KNOT_RADIUS * 1.0} ${CY + TAIL_LENGTH}
+     L ${CX + KNOT_RADIUS * 0.3} ${CY + TAIL_LENGTH}
+     L ${CX + KNOT_RADIUS * 0.6} ${CY + TAIL_LENGTH + 12}
+     L ${CX + KNOT_RADIUS * 1.3} ${CY + TAIL_LENGTH + 12}
+     Z`,
+    'url(#tailGrad)',
+    'ribbonShadow'
+  );
+  rightTailGroup.appendChild(rightTail);
+  rightTailGroup.appendChild(rightTailHighlight);
+  rightTailGroup.appendChild(rightTailEnd);
+  svg.appendChild(rightTailGroup);
+
+  /* ============================================================
+     Parts object for GSAP animation - each is a transformable element
+     ============================================================ */
+  const parts = {
+    leftLoop: leftLoopGroup,
+    rightLoop: rightLoopGroup,
+    knot: knotGroup,
+    leftTail: leftTailGroup,
+    rightTail: rightTailGroup,
+    horizontalBand,
+    verticalBand,
+  };
+
+  /* ============================================================
+     Dispose function
+     ============================================================ */
+  function dispose() {
+    if (svg.parentNode) {
+      svg.parentNode.removeChild(svg);
+    }
+    // Null out references
+    parts.leftLoop = null;
+    parts.rightLoop = null;
+    parts.knot = null;
+    parts.leftTail = null;
+    parts.rightTail = null;
+    parts.horizontalBand = null;
+    parts.verticalBand = null;
+  }
+
+  return { element: svg, parts, dispose };
 }
