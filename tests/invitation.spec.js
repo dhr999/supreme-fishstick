@@ -152,31 +152,49 @@ async function waitForPageReady(page) {
 /* -----------------------------------------------------------------------
    Intro Envelope Helper
    ----------------------------------------------------------------------- */
-// Opens the 3D envelope intro if present. Tolerates absence (reduced motion /
-// JS-disabled scenarios where the intro is skipped). Waits for the overlay to
-// be hidden/detached before resolving.
-async function openEnvelope(page) {
+// Waits for the intro overlay to disappear. The intro now AUTO-PLAYS on load
+// (~6s sequence after ~0.9s delay). We wait for it to complete or be skipped.
+// In reduced-motion / JS-disabled scenarios the intro is absent/hidden already.
+async function waitForIntroToComplete(page) {
   const intro = page.locator('.intro');
-  const openButton = page.locator('.intro__open');
 
-  // If intro isn't present at all, nothing to open (e.g. JS disabled)
+  // If intro isn't present at all, nothing to wait for (e.g. JS disabled)
   if ((await intro.count()) === 0) return;
 
-  // Wait for the open button to be ready, then click it
-  if ((await openButton.count()) > 0) {
-    await openButton.first().waitFor({ state: 'visible', timeout: 5000 });
-    await openButton.first().click();
-  }
-
-  // Wait for overlay to be hidden / detached (with a timeout guard)
+  // Wait for overlay to be hidden / detached (timeout ~15s for full auto-play sequence)
   try {
-    await intro.first().waitFor({ state: 'hidden', timeout: 10000 });
+    await intro.first().waitFor({ state: 'hidden', timeout: 15000 });
   } catch {
     // Fallback: wait for detached
     await intro.first().waitFor({ state: 'detached', timeout: 5000 });
   }
 
   // Give the page a moment to reveal content & play hero entrance
+  await page.waitForTimeout(500);
+}
+
+// Opens the 3D envelope intro by clicking the skip button (if present).
+// Use this when you want to explicitly test the skip interaction.
+async function skipIntro(page) {
+  const intro = page.locator('.intro');
+  const openButton = page.locator('.intro__open');
+
+  // If intro isn't present at all, nothing to skip
+  if ((await intro.count()) === 0) return;
+
+  // Click the skip button
+  if ((await openButton.count()) > 0) {
+    await openButton.first().waitFor({ state: 'visible', timeout: 5000 });
+    await openButton.first().click();
+  }
+
+  // Wait for overlay to be hidden / detached
+  try {
+    await intro.first().waitFor({ state: 'hidden', timeout: 10000 });
+  } catch {
+    await intro.first().waitFor({ state: 'detached', timeout: 5000 });
+  }
+
   await page.waitForTimeout(500);
 }
 
@@ -203,10 +221,10 @@ test.describe('Desktop viewport', () => {
     // Intro overlay visible on load
     await expect(page.locator('.intro')).toBeVisible();
 
-    // Open the envelope intro
-    await openEnvelope(page);
+    // Wait for auto-playing intro to complete (or be skipped)
+    await waitForIntroToComplete(page);
 
-    // Intro gone after click
+    // Intro gone after auto-play
     await expect(page.locator('.intro')).toBeHidden();
 
     // No uncaught page errors
@@ -234,18 +252,33 @@ test.describe('Desktop viewport', () => {
     await checkSpaceScrolls(page);
   });
 
-  test('keyboard: Enter on the focused open button opens the envelope', async ({ page }) => {
+  test('keyboard: Enter on the focused open button skips the intro', async ({ page }) => {
     // Intro overlay visible on load
     await expect(page.locator('.intro')).toBeVisible();
 
-    // The open button is auto-focused on init; pressing Enter opens the envelope
+    // The open button is auto-focused on init; pressing Enter skips the intro
     await page.keyboard.press('Enter');
 
-    // Intro should be hidden after opening
+    // Intro should be hidden after skipping
     await expect(page.locator('.intro')).toBeHidden({ timeout: 10000 });
 
     // Essential content still visible
     await checkEssentialHeadings(page);
+  });
+
+  test('clicking skip button hides intro quickly and reveals hero', async ({ page }) => {
+    // Intro overlay visible on load
+    await expect(page.locator('.intro')).toBeVisible();
+
+    // Click the skip button to skip the intro
+    await skipIntro(page);
+
+    // Intro gone after click
+    await expect(page.locator('.intro')).toBeHidden();
+
+    // Hero content should be visible
+    await checkEssentialHeadings(page);
+    await checkEssentialDetails(page);
   });
 });
 
@@ -260,10 +293,10 @@ test.describe('Mobile viewport', () => {
     // Intro overlay visible on load
     await expect(page.locator('.intro')).toBeVisible();
 
-    // Open the envelope intro
-    await openEnvelope(page);
+    // Wait for auto-playing intro to complete (or be skipped)
+    await waitForIntroToComplete(page);
 
-    // Intro gone after click
+    // Intro gone after auto-play
     await expect(page.locator('.intro')).toBeHidden();
 
     // No uncaught page errors
@@ -289,6 +322,21 @@ test.describe('Mobile viewport', () => {
 
     // Space scrolls
     await checkSpaceScrolls(page);
+  });
+
+  test('clicking skip button hides intro quickly and reveals hero', async ({ page }) => {
+    // Intro overlay visible on load
+    await expect(page.locator('.intro')).toBeVisible();
+
+    // Click the skip button to skip the intro
+    await skipIntro(page);
+
+    // Intro gone after click
+    await expect(page.locator('.intro')).toBeHidden();
+
+    // Hero content should be visible
+    await checkEssentialHeadings(page);
+    await checkEssentialDetails(page);
   });
 });
 
