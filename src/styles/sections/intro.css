@@ -58,39 +58,36 @@
   box-shadow: var(--shadow-glow);
 }
 
-/* Hint text - pulses gently */
+/* Hint text - subtle "Skip intro" pill, centered at bottom, pulses gently */
 .intro__hint {
   position: absolute;
   bottom: var(--space-10);
+  left: 50%;
+  transform: translateX(-50%);
   font-family: var(--font-body);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   font-weight: var(--font-medium);
   color: var(--color-text-secondary);
-  letter-spacing: 0.12em;
+  letter-spacing: 0.15em;
   text-transform: uppercase;
   z-index: 10;
   pointer-events: none;
-}
-
-.intro__hint::before {
-  content: '';
-  display: inline-block;
-  width: var(--space-2);
-  height: var(--space-2);
-  background: var(--color-primary-500);
+  background: var(--color-bg-elevated);
+  padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-full);
-  margin-right: var(--space-2);
-  vertical-align: middle;
+  border: 1px solid var(--color-border-subtle);
+  box-shadow: var(--shadow-sm);
+  white-space: nowrap;
 }
 
 @keyframes intro-hint-pulse {
   0%, 100% {
-    opacity: 0.7;
-    transform: scale(1);
+    opacity: 0.6;
+    transform: translateX(-50%) scale(1);
   }
   50% {
     opacity: 1;
-    transform: scale(1.15);
+    transform: translateX(-50%) scale(1.03);
   }
 }
 

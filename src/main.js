@@ -26,13 +26,15 @@ let scrollSystem = null;
    Initialize All Sections
    ----------------------------------------------------------------------- */
 function initSections() {
-  // Create hero section first (entrance is deferred until intro opens)
+  // Create hero section first (entrance is deferred until intro completes)
   const heroEl = document.querySelector('[data-section="hero"]');
   if (heroEl) {
     sections.hero = initHeroSection(heroEl);
   }
 
-  // Intro section (3D envelope) - hands off to the page once opened.
+  // Intro section (3D envelope) - auto-plays on load; .intro__open button acts as skip.
+  // The intro handles: idle bow → untie (tails up/down) → flap open → card rise → fade → onOpened.
+  // Reduced-motion or WebGL failure skips immediately and fires onOpened.
   const introEl = document.querySelector('.intro');
   if (introEl) {
     sections.intro = initIntroSection(introEl, {
@@ -40,11 +42,11 @@ function initSections() {
         // Unlock body scroll (intro already does this, be safe)
         document.documentElement.classList.remove('intro-locked');
         document.body.classList.remove('intro-locked');
-        // Play hero entrance once the envelope has opened
+        // Play hero entrance once the envelope sequence completes (auto or skipped)
         if (sections.hero && typeof sections.hero.playEntrance === 'function') {
           sections.hero.playEntrance();
         }
-        console.log('[App] Intro opened - hero entrance queued');
+        console.log('[App] Intro completed - hero entrance queued');
       },
     });
   } else {
