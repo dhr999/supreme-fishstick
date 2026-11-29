@@ -1,7 +1,13 @@
 /* ==========================================================================
-   Intro Section - 3D Envelope Intro (Three.js)
-   A real 3D envelope: wax seal breaks, flap opens, card rises out,
-   then hands off to the page (DOM reveal + hero entrance).
+   Intro Section - 3D Envelope Intro with Ribbon Bow (Three.js)
+   Page loads → envelope with tied white satin ribbon bow (idle bob)
+   → bow auto-unties: loops collapse into knot & vanish,
+     tails part (LEFT sweeps UP, RIGHT sweeps DOWN with flutter) & fade
+   → envelope flap opens (hinge at top edge)
+   → card rises out
+   → scene fades/scales away, overlay removed, options.onOpened() fires
+   Whole sequence AUTO-PLAYS on load (~0.9s after init); not click-gated.
+   Click/Enter/Space on .intro__open = SKIP to end.
    ========================================================================== */
 
 import * as THREE from 'three';
@@ -11,12 +17,17 @@ import {
   easings,
   durations,
 } from '../lib/motion.js';
+import { createRibbonBow } from '../lib/ribbonBow.js';
+import {
+  createEnvelopePaintedTexture,
+  createCardPaintedTexture,
+  createPaperTexture,
+} from '../lib/paintedArt.js';
 
 /* -----------------------------------------------------------------------
-   Brand / design constants (mirror tokens.css)
+   Brand / Design Constants (mirror tokens.css)
    ----------------------------------------------------------------------- */
 const BRAND_COLOR = 0xd63a5e; // --color-primary-500
-const SEAL_COLOR = 0xa3203e; // --color-primary-700
 const PAPER_COLOR = 0xf5efe7;
 const INK_COLOR = 0x1c1917; // --color-secondary-900
 
@@ -25,101 +36,21 @@ const ENVELOPE_H = 1.8;
 const ENVELOPE_D = 0.18;
 const FLAP_H = 1.05;
 
-const INTRO_DURATION = {
-  sealSplit: 0.5,
-  flapOpen: 1.4,
-  cardRise: 1.0,
-  sceneFade: 0.6,
+/* -----------------------------------------------------------------------
+   Auto-Play Timeline Durations (seconds) - per plan table
+   ----------------------------------------------------------------------- */
+const SEQ = {
+  idle: 1.0,          // Phase 0: tied bow, gentle bob
+  loopsCollapse: 0.5, // Phase 1: loops collapse into knot & vanish (power2.in)
+  tailsPart: 0.9,     // Phase 2: tails part left-UP / right-DOWN with flutter (elastic/back out)
+  tailsFade: 0.4,     // Phase 3: tails fade/drift off
+  flapOpen: 1.2,      // Phase 4: flap opens (back.out(1.2), hinge at top)
+  cardRise: 1.0,      // Phase 5: card rises (back.out(1.4))
+  sceneFade: 0.7,     // Phase 6: scene scale-down/fade → finish()
+  autoStartDelay: 0.9, // Delay before auto-play begins
 };
 
-/* -----------------------------------------------------------------------
-   Paper texture generator (CanvasTexture) - subtle fibres / noise
-   ----------------------------------------------------------------------- */
-function createPaperTexture() {
-  const size = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-
-  // Base paper tone
-  ctx.fillStyle = '#f5efe7';
-  ctx.fillRect(0, 0, size, size);
-
-  // Fibre noise
-  ctx.strokeStyle = 'rgba(140, 120, 100, 0.06)';
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 900; i++) {
-    const x = Math.random() * size;
-    const y = Math.random() * size;
-    const len = 6 + Math.random() * 20;
-    const ang = Math.random() * Math.PI;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
-    ctx.stroke();
-  }
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-function createCardTexture() {
-  const size = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-
-  ctx.fillStyle = '#fafaf9';
-  ctx.fillRect(0, 0, size, size);
-
-  // Card border
-  ctx.strokeStyle = '#d6d3d1';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(8, 8, size - 16, size - 16);
-
-  // Title - script font
-  ctx.fillStyle = '#d63a5e';
-  ctx.font = 'bold 96px Great Vibes, Dancing Script, cursive';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText("You're invited", size / 2, size * 0.38);
-
-  ctx.fillStyle = '#1c1917';
-  ctx.font = '22px DM Sans, sans-serif';
-  ctx.fillText('Emma & James', size / 2, size * 0.62);
-  ctx.font = '16px DM Sans, sans-serif';
-  ctx.fillText('October 12, 2024', size / 2, size * 0.70);
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-function createSealBumpTexture() {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-
-  ctx.fillStyle = '#000000';
-  ctx.fillRect(0, 0, size, size);
-
-  // Embossed "E&J" - lighter = raised
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 140px Great Vibes, Dancing Script, cursive';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('E&J', size / 2, size * 0.52);
-
-  const texture = new THREE.CanvasTexture(canvas);
-  return texture;
-}
+// Total ≈ 5.7s (close to target 5.5s)
 
 /* -----------------------------------------------------------------------
    IntroSection
@@ -139,17 +70,16 @@ export class IntroSection {
     this.camera = null;
     this.animationFrameId = null;
 
-    // Objects
+    // Scene objects
     this.envelopeGroup = null;
     this.flapGroup = null;
-    this.sealGroup = null;
-    this.sealHalfL = null;
-    this.sealHalfR = null;
     this.cardMesh = null;
     this.groundMesh = null;
+    this.ribbonBow = null; // RibbonBow instance
 
     // Animation
     this.timeline = null;
+    this.autoStartTimeout = null;
 
     // Input state
     this.mouse = new THREE.Vector2(0, 0);
@@ -159,12 +89,15 @@ export class IntroSection {
     // Reduced motion / WebGL support
     this.isReducedMotion = false;
     this.webglAvailable = true;
-    this.opened = false;
+    this.opened = false; // idempotent guard for open()/finish()
+
+    // Idle animation state
+    this.idleTime = 0;
   }
 
-  /* ------------------------------------------------------------------
+  /* -----------------------------------------------------------------------
      Init
-     ------------------------------------------------------------------ */
+     ---------------------------------------------------------------------- */
   init() {
     this.cacheElements();
     this.isReducedMotion = prefersReducedMotion();
@@ -194,7 +127,7 @@ export class IntroSection {
       return;
     }
 
-    // Click / Enter / Space on the button opens the envelope
+    // Click / Enter / Space on the button = SKIP intro
     this.openButton.addEventListener('click', () => this.open());
     this.openButton.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' || event.key === ' ') {
@@ -207,6 +140,13 @@ export class IntroSection {
     if (this.openButton) {
       this.openButton.focus();
     }
+
+    // Auto-start the sequence after a brief delay
+    this.autoStartTimeout = setTimeout(() => {
+      if (!this.opened && this.renderer) {
+        this.playSequence();
+      }
+    }, SEQ.autoStartDelay * 1000);
   }
 
   cacheElements() {
@@ -215,9 +155,9 @@ export class IntroSection {
     this.hint = this.container.querySelector('.intro__hint');
   }
 
-  /* ------------------------------------------------------------------
-     Skip intro (reduced motion / no WebGL) - page content visible
-     ------------------------------------------------------------------ */
+  /* -----------------------------------------------------------------------
+     Skip intro (reduced motion / no WebGL) - page content visible immediately
+     ---------------------------------------------------------------------- */
   skipIntro() {
     this.webglAvailable = false;
     this.hideOverlayImmediately();
@@ -234,9 +174,9 @@ export class IntroSection {
     }
   }
 
-  /* ------------------------------------------------------------------
-     Three.js setup
-     ------------------------------------------------------------------ */
+  /* -----------------------------------------------------------------------
+     Three.js Setup
+     ---------------------------------------------------------------------- */
   setupThree() {
     // Renderer
     this.renderer = new THREE.WebGLRenderer({
@@ -275,11 +215,16 @@ export class IntroSection {
     this.renderer.setSize(width, height);
   }
 
-  /* ------------------------------------------------------------------
-     Scene build
-     ------------------------------------------------------------------ */
+  /* -----------------------------------------------------------------------
+     Scene Build
+     ---------------------------------------------------------------------- */
   buildScene() {
-    const paperTexture = createPaperTexture();
+    // ---- Textures ----
+    const paperTexture = createPaperTexture();           // back, seams, flap back
+    const envelopePaintedTexture = createEnvelopePaintedTexture(); // front pocket (Amalfi coast)
+    const cardPaintedTexture = createCardPaintedTexture();         // invitation card
+
+    // ---- Materials ----
     const paperMaterial = new THREE.MeshStandardMaterial({
       map: paperTexture,
       color: PAPER_COLOR,
@@ -288,7 +233,36 @@ export class IntroSection {
       flatShading: false,
     });
 
-    // Lights
+    const envelopeFrontMaterial = new THREE.MeshStandardMaterial({
+      map: envelopePaintedTexture,
+      color: 0xffffff, // texture has full color
+      roughness: 0.8,
+      metalness: 0.02,
+    });
+
+    const flapMaterial = new THREE.MeshStandardMaterial({
+      map: paperTexture, // flap back uses paper texture
+      color: PAPER_COLOR,
+      roughness: 0.85,
+      metalness: 0.05,
+      side: THREE.DoubleSide, // visible when swung past 90°
+    });
+
+    const cardMaterial = new THREE.MeshStandardMaterial({
+      map: cardPaintedTexture,
+      color: 0xffffff,
+      roughness: 0.7,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    });
+
+    const seamMat = new THREE.MeshStandardMaterial({
+      color: 0x3e2e26,
+      roughness: 1,
+      metalness: 0,
+    });
+
+    // ---- Lights ----
     const hemiLight = new THREE.HemisphereLight(0xffffff, 0x8a7a6a, 0.55);
     hemiLight.position.set(0, 10, 0);
     this.scene.add(hemiLight);
@@ -309,7 +283,7 @@ export class IntroSection {
     fillLight.position.set(-2.5, 1, 2);
     this.scene.add(fillLight);
 
-    // Shadow ground plane (ShadowMaterial receives shadows, transparent elsewhere)
+    // Shadow ground plane
     const groundGeo = new THREE.PlaneGeometry(14, 14);
     this.groundMesh = new THREE.Mesh(
       groundGeo,
@@ -320,7 +294,7 @@ export class IntroSection {
     this.groundMesh.receiveShadow = true;
     this.scene.add(this.groundMesh);
 
-    // Envelope container (bobs idle)
+    // ---- Envelope Group (bobs idle) ----
     this.envelopeGroup = new THREE.Group();
     this.envelopeGroup.position.y = 0;
     this.scene.add(this.envelopeGroup);
@@ -333,21 +307,15 @@ export class IntroSection {
     back.receiveShadow = true;
     this.envelopeGroup.add(back);
 
-    // Front pocket (slightly smaller)
+    // Front pocket (painted Amalfi coast) - slightly smaller than back
     const pocketGeo = new THREE.PlaneGeometry(ENVELOPE_W * 0.94, ENVELOPE_H * 0.94);
-    const pocket = new THREE.Mesh(pocketGeo, paperMaterial);
+    const pocket = new THREE.Mesh(pocketGeo, envelopeFrontMaterial);
     pocket.position.z = ENVELOPE_D / 2 + 0.02;
     pocket.castShadow = true;
     pocket.receiveShadow = true;
     this.envelopeGroup.add(pocket);
 
     // Envelope seams (triangle fold lines) as thin planes along diagonal edges
-    const seamMat = new THREE.MeshStandardMaterial({
-      color: 0x3e2e26,
-      roughness: 1,
-      metalness: 0,
-    });
-
     const seamThickness = 0.012;
     const seamGeoL = new THREE.PlaneGeometry(
       Math.sqrt((ENVELOPE_W / 2) ** 2 + (ENVELOPE_H / 2) ** 2),
@@ -374,97 +342,71 @@ export class IntroSection {
     seamB.castShadow = true;
     this.envelopeGroup.add(seamB);
 
-    // Flap group - origin at hinge (top edge), rotation.x swings it
+    // ---- Flap Group - origin at hinge (top edge), rotation.x swings it ----
     this.flapGroup = new THREE.Group();
+    // Flap hinge is at the top edge of the envelope (y = ENVELOPE_H / 2)
+    // The flap extends downward from the hinge, so its center is at -FLAP_H / 2
     this.flapGroup.position.set(0, ENVELOPE_H / 2, ENVELOPE_D / 2 + 0.022);
     this.envelopeGroup.add(this.flapGroup);
 
     const flapGeo = new THREE.PlaneGeometry(ENVELOPE_W * 0.96, FLAP_H);
-    // DoubleSide so the flap stays visible when swung past 90° (toward -PI)
-    const flapMaterial = paperMaterial.clone();
-    flapMaterial.side = THREE.DoubleSide;
     const flap = new THREE.Mesh(flapGeo, flapMaterial);
+    // Flap mesh center at -FLAP_H/2 so top edge is at y=0 (the hinge)
     flap.position.y = -FLAP_H / 2;
     flap.castShadow = true;
     flap.receiveShadow = true;
     this.flapGroup.add(flap);
 
-    // Wax seal group - sits at flap tip, splits into two halves on open
-    this.sealGroup = new THREE.Group();
-    this.sealGroup.position.set(0, ENVELOPE_H / 2 - FLAP_H / 2, ENVELOPE_D / 2 + 0.024);
-    this.flapGroup.add(this.sealGroup);
+    // ---- Ribbon Bow (centered on the flap) ----
+    this.ribbonBow = createRibbonBow();
+    // Position bow at the center of the flap (flap center is at y = -FLAP_H/2 in flapGroup coords)
+    // The bow group's local origin is at its center, so place it at the flap's visual center
+    this.ribbonBow.group.position.set(0, -FLAP_H / 2, 0.06); // slightly above flap surface
+    this.flapGroup.add(this.ribbonBow.group);
 
-    const bumpTex = createSealBumpTexture();
-    const sealMat = new THREE.MeshPhysicalMaterial({
-      color: SEAL_COLOR,
-      roughness: 0.25,
-      metalness: 0.1,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.15,
-      bumpMap: bumpTex,
-      bumpScale: 0.015,
-    });
-
-    const sealRadius = 0.17;
-    const sealThickness = 0.06;
-
-    // Split into two half cylinders that break apart
-    const halfGeoL = new THREE.CylinderGeometry(sealRadius, sealRadius, sealThickness, 32, 1, true, 0, Math.PI);
-    this.sealHalfL = new THREE.Mesh(halfGeoL, sealMat);
-    this.sealHalfL.position.x = -sealRadius / 2;
-    this.sealHalfL.rotation.z = Math.PI / 2;
-    this.sealHalfL.castShadow = true;
-    this.sealHalfL.receiveShadow = true;
-    this.sealGroup.add(this.sealHalfL);
-
-    const halfGeoR = new THREE.CylinderGeometry(sealRadius, sealRadius, sealThickness, 32, 1, true, Math.PI, Math.PI);
-    this.sealHalfR = new THREE.Mesh(halfGeoR, sealMat);
-    this.sealHalfR.position.x = sealRadius / 2;
-    this.sealHalfR.rotation.z = -Math.PI / 2;
-    this.sealHalfR.castShadow = true;
-    this.sealHalfR.receiveShadow = true;
-    this.sealGroup.add(this.sealHalfR);
-
-    // Card / letter - rises out of the envelope
+    // ---- Card / Letter - rises out of the envelope ----
     const cardGeo = new THREE.BoxGeometry(ENVELOPE_W * 0.82, ENVELOPE_H * 0.82, 0.05);
-    const cardTex = createCardTexture();
-    const cardMat = new THREE.MeshStandardMaterial({
-      map: cardTex,
-      color: 0xffffff,
-      roughness: 0.7,
-      metalness: 0.02,
-    });
-    this.cardMesh = new THREE.Mesh(cardGeo, cardMat);
+    this.cardMesh = new THREE.Mesh(cardGeo, cardMaterial);
+    // Start inside envelope, just below the pocket
     this.cardMesh.position.set(0, -ENVELOPE_H / 2 + 0.1, ENVELOPE_D / 2 + 0.03);
     this.cardMesh.castShadow = true;
     this.cardMesh.receiveShadow = true;
     this.envelopeGroup.add(this.cardMesh);
 
-    // Store textures/materials for disposal
+    // Store textures/materials/geometries for disposal
     this._resources = [
       paperTexture,
+      envelopePaintedTexture,
+      cardPaintedTexture,
       paperMaterial,
+      envelopeFrontMaterial,
       flapMaterial,
+      cardMaterial,
       seamMat,
-      sealMat,
-      bumpTex,
-      cardTex,
-      cardMat,
       groundGeo,
       backGeo,
       pocketGeo,
       seamGeoL,
       seamGeoR,
       flapGeo,
-      halfGeoL,
-      halfGeoR,
       cardGeo,
+      // Ribbon bow resources will be added after build
     ];
+
+    // Add ribbon bow resources
+    if (this.ribbonBow) {
+      const bowMeshes = this.ribbonBow.getMeshes();
+      Object.values(bowMeshes).forEach((mesh) => {
+        if (mesh.geometry) this._resources.push(mesh.geometry);
+        if (mesh.material) this._resources.push(mesh.material);
+      });
+      if (this.ribbonBow.material) this._resources.push(this.ribbonBow.material);
+    }
   }
 
-  /* ------------------------------------------------------------------
-     Input - mouse parallax (hover capable only)
-     ------------------------------------------------------------------ */
+  /* -----------------------------------------------------------------------
+     Input - Mouse Parallax (hover capable only)
+     ---------------------------------------------------------------------- */
   setupInput() {
     this.hasHoverCapability = window.matchMedia('(hover: hover)').matches;
 
@@ -484,97 +426,232 @@ export class IntroSection {
     window.addEventListener('resize', this._onResize);
   }
 
-  /* ------------------------------------------------------------------
-     Open sequence (GSAP timeline over three.js object props)
-     ------------------------------------------------------------------ */
-  open() {
+  /* -----------------------------------------------------------------------
+     Auto-Play Sequence (GSAP timeline over three.js object props)
+     Phases per plan:
+     0. Idle (handled in render loop)
+     1. Loops collapse into knot & vanish (~0.5s, power2.in)
+     2. Tails part: left UP, right DOWN with flutter (~0.9s, elastic/back out)
+     3. Tails fade/drift off (~0.4s)
+     4. Bands fade out (~0.3s, overlaps with flap)
+     5. Flap opens (hinge top, rotates back past 90°) (~1.2s, back.out(1.2))
+     6. Card rises out of envelope (~1.0s, back.out(1.4))
+     7. Scene scales down + fades (~0.7s) → finish()
+     ---------------------------------------------------------------------- */
+  playSequence() {
     if (this.opened || !this.renderer) return;
-    this.opened = true;
 
-    // Reparent seal halves out of the flap group so they fall straight down
-    // instead of swinging with the flap when it opens.
-    if (this.sealHalfL && this.sealHalfR) {
-      this.envelopeGroup.attach(this.sealHalfL);
-      this.envelopeGroup.attach(this.sealHalfR);
+    const bowMeshes = this.ribbonBow.getMeshes();
+    const { leftLoop, rightLoop, knot, leftTail, rightTail, horizontalBand, verticalBand } = bowMeshes;
+
+    // Clear any pending auto-start
+    if (this.autoStartTimeout) {
+      clearTimeout(this.autoStartTimeout);
+      this.autoStartTimeout = null;
     }
-
-    // Lock body scroll
-    document.documentElement.classList.add('intro-locked');
-    document.body.classList.add('intro-locked');
 
     const tl = gsap.timeline({
       defaults: { ease: easings.power2.inOut },
       onComplete: () => this.finish(),
     });
 
-    // 1. Seal halves split & fall (~0.5s, power2.in)
+    // Phase 1: Loops collapse into knot & vanish (~0.5s, power2.in)
+    // Scale loops down to 0, rotate them into the knot, fade knot slightly
     tl.to(
-      this.sealHalfL.position,
-      {
-        x: -0.55,
-        y: -0.55,
-        z: 0.6,
-        rotationZ: -1.2,
-        duration: INTRO_DURATION.sealSplit,
-        ease: easings.power2.in,
-      },
+      leftLoop.scale,
+      { x: 0.01, y: 0.01, z: 0.01, duration: SEQ.loopsCollapse, ease: easings.power2.in },
       0
     );
     tl.to(
-      this.sealHalfR.position,
-      {
-        x: 0.55,
-        y: -0.55,
-        z: 0.6,
-        rotationZ: 1.2,
-        duration: INTRO_DURATION.sealSplit,
-        ease: easings.power2.in,
-      },
+      rightLoop.scale,
+      { x: 0.01, y: 0.01, z: 0.01, duration: SEQ.loopsCollapse, ease: easings.power2.in },
+      0
+    );
+    // Loops also rotate slightly as they collapse
+    tl.to(
+      leftLoop.rotation,
+      { z: -0.5, x: 0.3, duration: SEQ.loopsCollapse, ease: easings.power2.in },
+      0
+    );
+    tl.to(
+      rightLoop.rotation,
+      { z: 0.5, x: 0.3, duration: SEQ.loopsCollapse, ease: easings.power2.in },
+      0
+    );
+    // Knot pulses slightly as loops merge
+    tl.to(
+      knot.scale,
+      { x: 1.3, y: 1.3, z: 1.3, duration: SEQ.loopsCollapse * 0.5, ease: 'power1.out', yoyo: true, repeat: 1 },
       0
     );
 
-    // 2. Flap opens slowly (~1.4s, power2.inOut, slight overshoot via back)
+    // Phase 2: Tails part - left UP, right DOWN with flutter (~0.9s, elastic/back out)
+    const tailPartDelay = SEQ.loopsCollapse * 0.3; // slight overlap
+    const flutterDur = SEQ.tailsPart;
+
+    // Left tail: sweeps UP and LEFT with flutter
+    tl.to(
+      leftTail.position,
+      {
+        x: -0.9,
+        y: 0.7,
+        z: 0.6,
+        duration: flutterDur,
+        ease: 'elastic.out(1, 0.4)',
+      },
+      tailPartDelay
+    );
+    tl.to(
+      leftTail.rotation,
+      {
+        z: -0.8,
+        x: 0.3,
+        duration: flutterDur,
+        ease: 'back.out(1.5)',
+      },
+      tailPartDelay
+    );
+
+    // Right tail: sweeps DOWN and RIGHT with flutter
+    tl.to(
+      rightTail.position,
+      {
+        x: 0.9,
+        y: -0.9,
+        z: 0.6,
+        duration: flutterDur,
+        ease: 'elastic.out(1, 0.4)',
+      },
+      tailPartDelay
+    );
+    tl.to(
+      rightTail.rotation,
+      {
+        z: 0.8,
+        x: -0.3,
+        duration: flutterDur,
+        ease: 'back.out(1.5)',
+      },
+      tailPartDelay
+    );
+
+    // Knot shrinks and fades as tails depart
+    tl.to(
+      knot.scale,
+      { x: 0.01, y: 0.01, z: 0.01, duration: SEQ.tailsPart * 0.6, ease: easings.power2.in },
+      tailPartDelay + SEQ.tailsPart * 0.2
+    );
+    tl.to(
+      knot.material,
+      { opacity: 0, duration: SEQ.tailsPart * 0.4, ease: easings.power2.in },
+      tailPartDelay + SEQ.tailsPart * 0.5
+    );
+
+    // Phase 3: Tails fade/drift off (~0.4s)
+    const tailFadeStart = tailPartDelay + SEQ.tailsPart * 0.7;
+    tl.to(
+      leftTail.position,
+      { x: -1.3, y: 1.1, z: 0.9, duration: SEQ.tailsFade, ease: easings.power2.out },
+      tailFadeStart
+    );
+    tl.to(
+      rightTail.position,
+      { x: 1.3, y: -1.3, z: 0.9, duration: SEQ.tailsFade, ease: easings.power2.out },
+      tailFadeStart
+    );
+    tl.to(
+      leftTail.material,
+      { opacity: 0, duration: SEQ.tailsFade, ease: easings.power2.in },
+      tailFadeStart
+    );
+    tl.to(
+      rightTail.material,
+      { opacity: 0, duration: SEQ.tailsFade, ease: easings.power2.in },
+      tailFadeStart
+    );
+
+    // Phase 4: Bands fade out (horizontal & vertical ribbon bands)
+    const bandFadeStart = tailFadeStart + SEQ.tailsFade * 0.5;
+    tl.to(
+      [horizontalBand.material, verticalBand.material],
+      { opacity: 0, duration: 0.35, ease: easings.power2.in },
+      bandFadeStart
+    );
+
+    // Phase 5: Flap opens (hinge at top, rotates back past 90°) (~1.2s, back.out(1.2))
+    const flapOpenStart = bandFadeStart + 0.15;
     tl.to(
       this.flapGroup.rotation,
-      { x: -Math.PI, duration: INTRO_DURATION.flapOpen, ease: 'back.out(1.2)' },
-      INTRO_DURATION.sealSplit * 0.6
+      { x: -Math.PI * 1.1, duration: SEQ.flapOpen, ease: 'back.out(1.2)' },
+      flapOpenStart
     );
 
-    // 3. Card slides up out (~1.0s, back.out)
+    // Phase 6: Card rises out of envelope (~1.0s, back.out(1.4))
+    const cardRiseStart = flapOpenStart + SEQ.flapOpen * 0.35;
     tl.to(
       this.cardMesh.position,
       {
         y: 0.55,
         z: ENVELOPE_D / 2 + 0.15,
-        duration: 1.0,
+        duration: SEQ.cardRise,
         ease: 'back.out(1.4)',
       },
-      INTRO_DURATION.sealSplit * 0.8
+      cardRiseStart
     );
 
-    // 4. Scene fades / scales down (~0.6s)
+    // Phase 7: Scene scales down + fades (~0.7s) → finish()
+    const sceneFadeStart = cardRiseStart + SEQ.cardRise * 0.6;
     tl.to(
       this.envelopeGroup.scale,
-      { x: 0.6, y: 0.6, z: 0.6, duration: INTRO_DURATION.sceneFade, ease: easings.power2.in },
-      INTRO_DURATION.sealSplit + INTRO_DURATION.flapOpen * 0.5
+      { x: 0.5, y: 0.5, z: 0.5, duration: SEQ.sceneFade, ease: easings.power2.in },
+      sceneFadeStart
     );
     tl.to(
       this.envelopeGroup.position,
-      { y: -0.6, duration: INTRO_DURATION.sceneFade, ease: easings.power2.in },
-      INTRO_DURATION.sealSplit + INTRO_DURATION.flapOpen * 0.5
+      { y: -0.8, duration: SEQ.sceneFade, ease: easings.power2.in },
+      sceneFadeStart
     );
     tl.to(
       this.camera.position,
-      { z: 6.4, duration: INTRO_DURATION.sceneFade, ease: easings.power2.in },
-      INTRO_DURATION.sealSplit + INTRO_DURATION.flapOpen * 0.5
+      { z: 7, duration: SEQ.sceneFade, ease: easings.power2.in },
+      sceneFadeStart
     );
+    // Fade out envelope group (opacity via material opacity would need transparent materials)
+    // Instead we scale down and move away - the finish() will hide the overlay
 
     this.timeline = tl;
   }
 
-  /* ------------------------------------------------------------------
-     Finish: hide overlay, unlock scroll, dispose, hand off
-     ------------------------------------------------------------------ */
+  /* -----------------------------------------------------------------------
+     Open / Skip - jumps to end immediately (idempotent via this.opened)
+     ---------------------------------------------------------------------- */
+  open() {
+    if (this.opened || !this.renderer) return;
+    this.opened = true;
+
+    // Clear auto-start timeout if still pending
+    if (this.autoStartTimeout) {
+      clearTimeout(this.autoStartTimeout);
+      this.autoStartTimeout = null;
+    }
+
+    // If timeline is running, kill it and jump to finish
+    if (this.timeline) {
+      this.timeline.kill();
+      this.timeline = null;
+    }
+
+    // Lock body scroll (already locked during idle, but ensure)
+    document.documentElement.classList.add('intro-locked');
+    document.body.classList.add('intro-locked');
+
+    // Fast-forward to end state instantly
+    this.finish();
+  }
+
+  /* -----------------------------------------------------------------------
+     Finish: hide overlay, unlock scroll, dispose, hand off to main.js
+     ---------------------------------------------------------------------- */
   finish() {
     // Remove overlay from DOM flow
     if (this.container) {
@@ -608,24 +685,32 @@ export class IntroSection {
     }
   }
 
-  /* ------------------------------------------------------------------
-     Idle render loop (floating bob + mouse parallax)
-     ------------------------------------------------------------------ */
+  /* -----------------------------------------------------------------------
+     Idle Render Loop (floating bob + mouse parallax)
+     Runs until playSequence() starts the timeline
+     ---------------------------------------------------------------------- */
   render() {
     if (!this.renderer || !this.camera || !this.scene) return;
 
     const time = performance.now() * 0.001;
+    this.idleTime = time;
 
-    // Gentle floating bob
-    const bobY = Math.sin(time * 1.2) * 0.035;
-    if (this.envelopeGroup) {
+    // Gentle floating bob (only if not yet opened/animating)
+    if (!this.opened && this.envelopeGroup) {
+      const bobY = Math.sin(time * 1.2) * 0.035;
       this.envelopeGroup.position.y = bobY;
       // Subtle tilt
       this.envelopeGroup.rotation.z = Math.sin(time * 0.8) * 0.015;
+
+      // Gentle bow sway (subtle rotation on the bow group)
+      if (this.ribbonBow && this.ribbonBow.group) {
+        this.ribbonBow.group.rotation.z = Math.sin(time * 0.9) * 0.02;
+        this.ribbonBow.group.rotation.y = Math.sin(time * 1.1) * 0.015;
+      }
     }
 
     // Camera parallax following mouse (lerped)
-    if (this.hasHoverCapability) {
+    if (this.hasHoverCapability && !this.opened) {
       this.mouse.lerp(this.targetMouse, 0.08);
       if (this.camera) {
         this.camera.position.x = this.mouse.x * 0.35;
@@ -645,15 +730,20 @@ export class IntroSection {
     }
   }
 
-  /* ------------------------------------------------------------------
+  /* -----------------------------------------------------------------------
      Dispose all resources
-     ------------------------------------------------------------------ */
+     ---------------------------------------------------------------------- */
   dispose() {
     this.stopRender();
 
     if (this.timeline) {
       this.timeline.kill();
       this.timeline = null;
+    }
+
+    if (this.autoStartTimeout) {
+      clearTimeout(this.autoStartTimeout);
+      this.autoStartTimeout = null;
     }
 
     if (this.renderer) {
@@ -664,6 +754,12 @@ export class IntroSection {
         }
       });
       this._resources = [];
+
+      // Dispose ribbon bow separately
+      if (this.ribbonBow) {
+        this.ribbonBow.dispose();
+        this.ribbonBow = null;
+      }
 
       this.renderer.dispose();
       this.renderer = null;
@@ -683,9 +779,9 @@ export class IntroSection {
     this.hint = null;
   }
 
-  /* ------------------------------------------------------------------
+  /* -----------------------------------------------------------------------
      Kill - public cleanup
-     ------------------------------------------------------------------ */
+     ---------------------------------------------------------------------- */
   kill() {
     this.dispose();
     // Ensure scroll lock is released if the intro is still active
@@ -700,7 +796,7 @@ export class IntroSection {
 
 /* -----------------------------------------------------------------------
    Factory Function
-   ----------------------------------------------------------------------- */
+   ---------------------------------------------------------------------- */
 export function initIntroSection(container, options = {}) {
   const section = new IntroSection(container);
   section.options = options;
