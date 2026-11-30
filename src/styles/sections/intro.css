@@ -18,9 +18,24 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
+  overflow: hidden;
   background:
-    radial-gradient(circle at 50% 40%, var(--color-primary-50) 0%, var(--color-bg-primary) 60%),
+    radial-gradient(circle at 50% 36%, #fdfaf5 0%, #f6ede3 46%, #eadccd 100%),
     var(--color-bg-primary);
+}
+
+/* Soft vignette above the canvas to focus the envelope and add depth. */
+.intro::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 46%,
+    rgba(255, 255, 255, 0) 42%,
+    rgba(70, 46, 34, 0.1) 100%
+  );
 }
 
 /* Canvas mount point - full size overlay */
@@ -61,7 +76,10 @@
 /* Hint text - pulses gently */
 .intro__hint {
   position: absolute;
+  left: 50%;
   bottom: var(--space-10);
+  width: max-content;
+  transform: translateX(-50%);
   font-family: var(--font-body);
   font-size: var(--text-sm);
   font-weight: var(--font-medium);
@@ -70,6 +88,14 @@
   text-transform: uppercase;
   z-index: 10;
   pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+/* Hint recedes as soon as the envelope starts to open. */
+.intro--opening .intro__hint {
+  animation: none;
+  opacity: 0;
+  transform: translateX(-50%) translateY(6px);
 }
 
 .intro__hint::before {
@@ -86,11 +112,11 @@
 @keyframes intro-hint-pulse {
   0%, 100% {
     opacity: 0.7;
-    transform: scale(1);
+    transform: translateX(-50%) scale(1);
   }
   50% {
     opacity: 1;
-    transform: scale(1.15);
+    transform: translateX(-50%) scale(1.15);
   }
 }
 
