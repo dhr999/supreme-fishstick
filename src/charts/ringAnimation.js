@@ -159,16 +159,7 @@ export class RingAnimationChart {
       transform: `rotate(-90 ${cx} ${cy})`,
     });
 
-    // Prepare for drawing (stroke-dasharray)
-    this.ring1Length = preparePathForDrawing(this.ring1);
-    this.ring2Length = preparePathForDrawing(this.ring2);
-    preparePathForDrawing(this.ring1Glow);
-    preparePathForDrawing(this.ring2Glow);
-
-    // Create interlocking effect with clip paths
-    this.createInterlockEffect(cx, cy);
-
-    // Group rings
+    // Group rings FIRST (must be in DOM for getTotalLength to work)
     const ringGroup = createSVG('g', { class: 'rings-group' });
     ringGroup.appendChild(this.ring1Glow);
     ringGroup.appendChild(this.ring1);
@@ -176,6 +167,15 @@ export class RingAnimationChart {
     ringGroup.appendChild(this.ring2);
     this.svg.appendChild(ringGroup);
     this.ringGroup = ringGroup;
+
+    // Create interlocking effect with clip paths
+    this.createInterlockEffect(cx, cy);
+
+    // Prepare for drawing (stroke-dasharray) - now elements are in DOM
+    this.ring1Length = preparePathForDrawing(this.ring1);
+    this.ring2Length = preparePathForDrawing(this.ring2);
+    preparePathForDrawing(this.ring1Glow);
+    preparePathForDrawing(this.ring2Glow);
   }
 
   createInterlockEffect(cx, cy) {

@@ -6,16 +6,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
    via matchMedia instead.
    ----------------------------------------------------------------------- */
 vi.mock('three', () => {
-  const actualEventTarget = {
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn(),
-  };
   return {
     __esModule: true,
     default: {},
     WebGLRenderer: vi.fn(() => ({
       setPixelRatio: vi.fn(),
+      getPixelRatio: vi.fn(() => 1),
       setSize: vi.fn(),
       shadowMap: { enabled: false, type: null },
       outputColorSpace: null,
@@ -26,56 +22,76 @@ vi.mock('three', () => {
       dispose: vi.fn(),
     })),
     PerspectiveCamera: vi.fn(() => ({
-      position: { set: vi.fn() },
+      position: { set: vi.fn(), x: 0, y: 0, z: 0 },
       lookAt: vi.fn(),
       aspect: 1,
       updateProjectionMatrix: vi.fn(),
     })),
-    Scene: vi.fn(() => ({ add: vi.fn(), remove: vi.fn() })),
+    Scene: vi.fn(() => ({ add: vi.fn(), remove: vi.fn(), background: null, environment: null, traverse: vi.fn() })),
     HemisphereLight: vi.fn(() => ({ position: { set: vi.fn() } })),
     DirectionalLight: vi.fn(() => ({
       position: { set: vi.fn() },
       castShadow: true,
-      shadow: { mapSize: { set: vi.fn() }, camera: { near: 0, far: 0, left: 0, right: 0, top: 0, bottom: 0 } },
+      shadow: { mapSize: { set: vi.fn() }, camera: { near: 0, far: 0, left: 0, right: 0, top: 0, bottom: 0, updateProjectionMatrix: vi.fn() }, bias: 0, normalBias: 0, radius: 0 },
     })),
-    PointLight: vi.fn(() => ({ position: { set: vi.fn() } })),
+    PointLight: vi.fn(() => ({ position: { set: vi.fn() }, castShadow: false })),
     Mesh: vi.fn(() => ({
-      position: { set: vi.fn() },
-      rotation: { x: 0, z: 0 },
+      position: { set: vi.fn(), x: 0, y: 0, z: 0 },
+      rotation: { x: 0, y: 0, z: 0 },
+      scale: { x: 1, y: 1, z: 1 },
       castShadow: true,
       receiveShadow: true,
       attach: vi.fn(),
+      material: { opacity: 1, dispose: vi.fn() },
+      geometry: { dispose: vi.fn() },
+      name: '',
+      userData: {},
+      traverse: vi.fn(),
     })),
-    Group: vi.fn(() => ({ position: { set: vi.fn() }, rotation: { x: 0, z: 0 }, add: vi.fn(), attach: vi.fn() })),
-    PlaneGeometry: vi.fn(() => ({ clone: vi.fn().mockReturnValue({}) })),
-    CylinderGeometry: vi.fn(() => ({ clone: vi.fn().mockReturnValue({}) })),
-    BoxGeometry: vi.fn(() => ({ clone: vi.fn().mockReturnValue({}) })),
+    Group: vi.fn(() => ({ 
+      position: { set: vi.fn(), x: 0, y: 0, z: 0 }, 
+      rotation: { x: 0, y: 0, z: 0 },
+      scale: { x: 1, y: 1, z: 1 },
+      add: vi.fn(), 
+      attach: vi.fn(),
+      traverse: vi.fn(),
+      userData: {},
+      name: '',
+      getObjectByName: vi.fn(),
+    })),
+    PlaneGeometry: vi.fn(() => ({ clone: vi.fn().mockReturnValue({}), dispose: vi.fn() })),
+    CylinderGeometry: vi.fn(() => ({ clone: vi.fn().mockReturnValue({}), dispose: vi.fn(), morphAttributes: {} })),
+    BoxGeometry: vi.fn(() => ({ clone: vi.fn().mockReturnValue({}), dispose: vi.fn() })),
+    ExtrudeGeometry: vi.fn(() => ({ translate: vi.fn(), dispose: vi.fn() })),
+    Shape: vi.fn(() => ({ moveTo: vi.fn(), lineTo: vi.fn(), quadraticCurveTo: vi.fn(), closePath: vi.fn() })),
     MeshStandardMaterial: vi.fn(() => ({
-      clone: vi.fn().mockReturnValue({ side: null }),
+      clone: vi.fn().mockReturnValue({ side: null, dispose: vi.fn() }),
+      dispose: vi.fn(),
+      userData: {},
     })),
-    MeshPhysicalMaterial: vi.fn(() => ({})),
-    ShadowMaterial: vi.fn(() => ({})),
-    CanvasTexture: vi.fn(() => ({})),
-    RepeatWrapping: 'repeat',
+    MeshPhysicalMaterial: vi.fn(() => ({ dispose: vi.fn(), userData: {} })),
+    ShadowMaterial: vi.fn(() => ({ dispose: vi.fn() })),
+    CanvasTexture: vi.fn(() => ({ wrapS: 0, wrapT: 0, colorSpace: '', needsUpdate: false, dispose: vi.fn() })),
+    DataTexture: vi.fn(() => ({ dispose: vi.fn() })),
+    RepeatWrapping: 1000,
     SRGBColorSpace: 'srgb',
     ACESFilmicToneMapping: 'aces',
-    PCFSoftShadowMap: 'pcfsoft',
+    PCFSoftShadowMap: 1,
     DoubleSide: 2,
     Vector2: class {
       constructor(x = 0, y = 0) {
         this.x = x;
         this.y = y;
       }
-      set(x, y) {
-        this.x = x;
-        this.y = y;
-      }
-      lerp(v, t) {
-        this.x += (v.x - this.x) * t;
-        this.y += (v.y - this.y) * t;
-        return this;
-      }
+      set(x, y) { this.x = x; this.y = y; }
+      lerp(v, t) { this.x += (v.x - this.x) * t; this.y += (v.y - this.y) * t; return this; }
     },
+    Color: vi.fn(() => ({})),
+    HDRLoader: vi.fn(() => ({ loadAsync: vi.fn().mockResolvedValue({ dispose: vi.fn() }) })),
+    PMREMGenerator: vi.fn(() => ({ compileEquirectangularShader: vi.fn(), fromEquirectangular: vi.fn(() => ({ texture: {} })), dispose: vi.fn() })),
+    EffectComposer: vi.fn(() => ({ addPass: vi.fn(), render: vi.fn(), setSize: vi.fn(), passes: [], dispose: vi.fn() })),
+    RenderPass: vi.fn(),
+    UnrealBloomPass: vi.fn(),
   };
 });
 
@@ -87,16 +103,12 @@ vi.mock('gsap', () => {
     kill: vi.fn(),
     progress: vi.fn(),
     eventCallback: vi.fn((type, cb) => {
-      if (cb !== undefined) {
-        tl._callbacks[type] = cb;
-      }
+      if (cb !== undefined) { tl._callbacks[type] = cb; }
       return tl._callbacks[type];
     }),
   };
   const mockTimeline = vi.fn((vars) => {
-    if (vars && vars.onComplete) {
-      tl._callbacks.onComplete = vars.onComplete;
-    }
+    if (vars && vars.onComplete) { tl._callbacks.onComplete = vars.onComplete; }
     return tl;
   });
   return {
@@ -106,38 +118,41 @@ vi.mock('gsap', () => {
   };
 });
 
-// Mock canvas 2D context (jsdom returns null for getContext('2d'))
-HTMLCanvasElement.prototype.getContext = vi.fn(() => ({
-  fillStyle: '',
-  fillRect: vi.fn(),
-  strokeStyle: '',
-  lineWidth: 0,
-  beginPath: vi.fn(),
-  moveTo: vi.fn(),
-  lineTo: vi.fn(),
-  stroke: vi.fn(),
-  strokeRect: vi.fn(),
-  font: '',
-  textAlign: '',
-  textBaseline: '',
-  fillText: vi.fn(),
-  measureText: vi.fn(() => ({ width: 0 })),
+vi.mock('gsap/CustomEase', () => ({
+  __esModule: true,
+  CustomEase: { create: vi.fn(), get: vi.fn(), getSVGData: vi.fn() },
 }));
 
-import { initIntroSection } from '../intro.js';
+// Mock canvas 2D context (jsdom returns null for getContext('2d'))
+HTMLCanvasElement.prototype.getContext = vi.fn((type) => {
+  if (type === '2d') {
+    return {
+      fillStyle: '',
+      fillRect: vi.fn(),
+      strokeStyle: '',
+      lineWidth: 0,
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      stroke: vi.fn(),
+      strokeRect: vi.fn(),
+      font: '',
+      textAlign: '',
+      textBaseline: '',
+      fillText: vi.fn(),
+      measureText: vi.fn(() => ({ width: 0 })),
+      scale: vi.fn(),
+      clearRect: vi.fn(),
+      createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+      createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+      arc: vi.fn(),
+      closePath: vi.fn(),
+    };
+  }
+  return null;
+});
 
-function buildIntroContainer() {
-  const container = document.createElement('div');
-  container.className = 'intro';
-  container.innerHTML = `
-    <canvas class="intro__canvas"></canvas>
-    <button type="button" class="intro__open" aria-label="Open the invitation">Open the invitation</button>
-    <p class="intro__hint">Tap to open</p>
-  `;
-  document.body.appendChild(container);
-  return container;
-}
-
+// Mock matchMedia
 function reducedMotionMatchMedia() {
   return vi.fn((query) => ({
     matches: query === '(prefers-reduced-motion: reduce)',
@@ -162,12 +177,29 @@ function normalMatchMedia() {
   }));
 }
 
+// Import after mocks
+import { initIntroSection } from '../intro.js';
+
+function buildIntroContainer() {
+  const container = document.createElement('div');
+  container.className = 'intro';
+  container.innerHTML = `
+    <canvas class="intro__canvas"></canvas>
+    <button type="button" class="intro__open" aria-label="Open the invitation">Open the invitation</button>
+    <p class="intro__hint">Tap to open</p>
+  `;
+  document.body.appendChild(container);
+  return container;
+}
+
 describe('IntroSection (3D envelope)', () => {
   let container;
 
   beforeEach(() => {
     vi.clearAllMocks();
     window.matchMedia = normalMatchMedia();
+    document.documentElement.classList.remove('intro-locked');
+    document.body.classList.remove('intro-locked');
   });
 
   afterEach(() => {
@@ -223,8 +255,8 @@ describe('IntroSection (3D envelope)', () => {
       expect(document.body.classList.contains('intro-locked')).toBe(true);
 
       // Manually run the timeline onComplete to reach finish()
-      const onComplete = section.timeline.eventCallback('onComplete');
-      onComplete();
+      const onComplete = section.openTimeline?.eventCallback?.('onComplete') || section.timeline?.eventCallback?.('onComplete');
+      if (onComplete) onComplete();
       expect(container.style.display).toBe('none');
       expect(document.documentElement.classList.contains('intro-locked')).toBe(false);
       expect(document.body.classList.contains('intro-locked')).toBe(false);
@@ -297,8 +329,8 @@ describe('IntroSection (3D envelope)', () => {
 
       // Open the envelope and run finish() via the timeline onComplete
       section.open();
-      const onComplete = section.timeline.eventCallback('onComplete');
-      onComplete();
+      const onComplete = section.openTimeline?.eventCallback?.('onComplete') || section.timeline?.eventCallback?.('onComplete');
+      if (onComplete) onComplete();
 
       expect(heroTitle.getAttribute('tabindex')).toBe('-1');
       expect(document.activeElement.id).toBe('hero-title');
